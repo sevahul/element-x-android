@@ -1,0 +1,63 @@
+name: Seva build
+
+# Builds the gplay "nightly" variant (app id io.element.android.x.nightly, installs next to
+# the official Element X), signs it with Seva's key and publishes it as a GitHub release,
+# which Obtainium on the phone picks up as an update.
+
+on:
+  push:
+    branches: [seva]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: seva-build
+  cancel-in-progress: true
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=512m -Dfile.encoding=UTF-8 -XX:+HeapDumpOnOutOfMemoryError -XX:+UseG1GC -Dkotlin.daemon.jvm.options=-Xmx4g
+  CI_GRADLE_ARG_PROPERTIES: --stacktrace --no-daemon
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    if: ${{ github.repository == 'sevahul/element-x-android' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup build environment
+        uses: ./.github/actions/setup-build
+        with:
+          free-disk-space: 'true'
+          setup-gradle: 'false'
+      - name: Decode signing key
+        run: echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/seva.keystore"
+        env:
+          KEYSTORE_B64: ${{ secrets.SEVA_KEYSTORE_B64 }}
+      - name: Build
+        run: ./gradlew assembleGplayNightly $CI_GRADLE_ARG_PROPERTIES
+        env:
+          ELEMENT_ANDROID_NIGHTLY_KEYID: ${{ secrets.SEVA_KEY_ALIAS }}
+          ELEMENT_ANDROID_NIGHTLY_KEYPASSWORD: ${{ secrets.SEVA_KEY_PASSWORD }}
+          ELEMENT_ANDROID_NIGHTLY_STOREPASSWORD: ${{ secrets.SEVA_STORE_PASSWORD }}
+          ELEMENT_ANDROID_NIGHTLY_STOREFILE: ${{ runner.temp }}/seva.keystore
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="seva-$(date -u +%Y%m%d)-${{ github.run_number }}"
+          apk_dir=app/build/outputs/apk/gplay/nightly
+          ls -l "$apk_dir"
+          cp "$apk_dir/app-gplay-universal-nightly.apk" "element-x-seva-universal.apk"
+          files=(element-x-seva-universal.apk)
+          if [ -f "$apk_dir/app-gplay-arm64-v8a-nightly.apk" ]; then
+            cp "$apk_dir/app-gplay-arm64-v8a-nightly.apk" "element-x-seva-arm64.apk"
+            files+=(element-x-seva-arm64.apk)
+          fi
+          gh release create "$tag" "${files[@]}" \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "$tag" \
+            --notes "Built from ${{ github.sha }}."
