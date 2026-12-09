@@ -68,6 +68,10 @@ fun RoomListContextMenu(
             onFavoriteChange = { isFavorite ->
                 eventSink(RoomListEvent.SetRoomIsFavorite(contextMenu.roomId, isFavorite))
             },
+            onArchiveClick = {
+                eventSink(RoomListEvent.HideContextMenu)
+                eventSink(RoomListEvent.SetRoomIsArchived(contextMenu.roomId, !contextMenu.isArchived))
+            },
             onReportRoomClick = {
                 eventSink(RoomListEvent.HideContextMenu)
                 onReportRoomClick(contextMenu.roomId)
@@ -83,6 +87,7 @@ private fun RoomListModalBottomSheetContent(
     onRoomSettingsClick: () -> Unit,
     onLeaveRoomClick: () -> Unit,
     onFavoriteChange: (isFavorite: Boolean) -> Unit,
+    onArchiveClick: () -> Unit,
     onRoomMarkReadClick: () -> Unit,
     onRoomMarkUnreadClick: () -> Unit,
     onReportRoomClick: () -> Unit,
@@ -151,6 +156,20 @@ private fun RoomListModalBottomSheetContent(
             onClick = {
                 onFavoriteChange(!contextMenu.isFavorite)
             },
+        )
+        ListItem(
+            content = {
+                Text(
+                    text = stringResource(
+                        id = if (contextMenu.isArchived) R.string.screen_roomlist_unarchive else R.string.screen_roomlist_archive
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            },
+            onClick = onArchiveClick,
+            leadingContent = ListItemContent.Icon(
+                iconSource = IconSource.Vector(CompoundIcons.ExportArchive())
+            ),
         )
         ListItem(
             content = {

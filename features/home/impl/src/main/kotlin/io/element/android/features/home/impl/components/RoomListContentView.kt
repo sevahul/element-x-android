@@ -289,6 +289,14 @@ private fun RoomsViewList(
                     },
                 )
             }
+            // Kept in the banner slot, so that the rooms keep the same index in the list.
+            state.archivedChats?.let { archivedChats ->
+                ArchivedChatsRow(
+                    summary = archivedChats,
+                    onClick = { eventSink(RoomListEvent.ShowArchive(true)) },
+                )
+                HorizontalDivider()
+            }
         }
         // Note: do not use a key for the LazyColumn, or the scroll will not behave as expected if a room
         // is moved to the top of the list.

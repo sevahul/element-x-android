@@ -73,6 +73,8 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 
+private const val ARCHIVED_NAMES_SHOWN = 5
+
 @Inject
 class RoomListPresenter(
     private val client: MatrixClient,
@@ -107,7 +109,10 @@ class RoomListPresenter(
 
         LaunchedEffect(Unit) {
             roomListDataSource.launchIn(this)
+            roomListDataSource.startArchivedRooms()
         }
+
+        var isShowingArchive by rememberSaveable { mutableStateOf(false) }
 
         var securityBannerDismissed by rememberSaveable { mutableStateOf(false) }
         val showNewNotificationSoundBanner by remember {
@@ -173,13 +178,20 @@ class RoomListPresenter(
                 }
                 is RoomListEvent.ShowDeclineInviteMenu -> declineInviteMenu.value = RoomListState.DeclineInviteMenu.Shown(event.roomSummary)
                 RoomListEvent.HideDeclineInviteMenu -> declineInviteMenu.value = RoomListState.DeclineInviteMenu.Hidden
+                is RoomListEvent.ShowArchive -> isShowingArchive = event.show
+                is RoomListEvent.SetRoomIsArchived -> coroutineScope.setRoomIsArchived(event.roomId, event.isArchived)
             }
         }
 
-        LaunchedEffect(filtersState.filterSelectionStates, spaceFiltersState.selectedFilter()) {
-            val selectedFilters = filtersState.selectedFilters().map { filter -> filter.into() }
-            val selectedSpaceFilter = spaceFiltersState.selectedFilter().into()
-            val allFilters = RoomListFilter.All(selectedFilters + listOfNotNull(selectedSpaceFilter))
+        LaunchedEffect(filtersState.filterSelectionStates, spaceFiltersState.selectedFilter(), isShowingArchive) {
+            val allFilters = if (isShowingArchive) {
+                // Like in Telegram, the archive is a plain list of every archived chat.
+                RoomListFilter.LowPriority
+            } else {
+                val selectedFilters = filtersState.selectedFilters().map { filter -> filter.into() }
+                val selectedSpaceFilter = spaceFiltersState.selectedFilter().into()
+                RoomListFilter.All(selectedFilters + listOfNotNull(selectedSpaceFilter) + RoomListFilter.NonLowPriority)
+            }
             roomListDataSource.updateFilter(allFilters)
         }
 
@@ -194,6 +206,9 @@ class RoomListPresenter(
             showSwipeAvatarBanner,
             showUnreadCount,
             showAllActivity,
+            showArchivedChatsRow = !isShowingArchive &&
+                !filtersState.hasAnyFilterSelected &&
+                spaceFiltersState.selectedFilter() == null,
         )
 
         return RoomListState(
@@ -208,6 +223,7 @@ class RoomListPresenter(
             acceptDeclineInviteState = acceptDeclineInviteState,
             hideInvitesAvatars = hideInvitesAvatar,
             canReportRoom = canReportRoom,
+            isShowingArchive = isShowingArchive,
             eventSink = ::handleEvent,
         )
     }
@@ -254,7 +270,15 @@ class RoomListPresenter(
         showSwipeAvatarBanner: Boolean,
         showUnreadCount: Boolean,
         showAllActivity: Boolean,
+        showArchivedChatsRow: Boolean,
     ): RoomListContentState {
+        val archivedRooms by remember { roomListDataSource.archivedRoomsFlow }.collectAsState(emptyList())
+        val archivedChats = archivedRooms.takeIf { showArchivedChatsRow && it.isNotEmpty() }?.let { rooms ->
+            ArchivedChatsSummary(
+                names = rooms.take(ARCHIVED_NAMES_SHOWN).map { it.info.name.orEmpty() }.toImmutableList(),
+                unreadCount = rooms.count { it.info.numUnreadMessages > 0 || it.info.isMarkedUnread },
+            )
+        }
         val roomSummaries by produceState(initialValue = AsyncData.Loading()) {
             roomListDataSource.roomSummariesFlow.collect { value = AsyncData.Success(it) }
         }
@@ -289,6 +313,7 @@ class RoomListPresenter(
                     summaries = roomSummaries.dataOrNull().orEmpty().toImmutableList(),
                     showAllActivity = showAllActivity,
                     seenRoomInvites = seenRoomInvites.toImmutableSet(),
+                    archivedChats = archivedChats,
                 )
             }
         }
@@ -302,6 +327,7 @@ class RoomListPresenter(
             isDm = event.roomSummary.isDm,
             isFavorite = event.roomSummary.isFavorite,
             hasNewContent = event.roomSummary.hasNewContent,
+            isArchived = event.roomSummary.isLowPriority,
         )
         contextMenuState.value = initialState
 
@@ -310,13 +336,13 @@ class RoomListPresenter(
             val isShowingContextMenuFlow = snapshotFlow { contextMenuState.value is RoomListState.ContextMenu.Shown }
                 .distinctUntilChanged()
 
-            val isFavoriteFlow = room.roomInfoFlow
-                .map { it.isFavorite }
+            val tagsFlow = room.roomInfoFlow
+                .map { it.isFavorite to it.isLowPriority }
                 .distinctUntilChanged()
 
-            isFavoriteFlow
-                .onEach { isFavorite ->
-                    contextMenuState.value = initialState.copy(isFavorite = isFavorite)
+            tagsFlow
+                .onEach { (isFavorite, isLowPriority) ->
+                    contextMenuState.value = initialState.copy(isFavorite = isFavorite, isArchived = isLowPriority)
                 }
                 .flatMapLatest { isShowingContextMenuFlow }
                 .takeWhile { isShowingContextMenu -> isShowingContextMenu }
@@ -330,6 +356,12 @@ class RoomListPresenter(
                 .onSuccess {
                     analyticsService.captureInteraction(name = Interaction.Name.MobileRoomListRoomContextMenuFavouriteToggle)
                 }
+        }
+    }
+
+    private fun CoroutineScope.setRoomIsArchived(roomId: RoomId, isArchived: Boolean) = launch {
+        client.getRoom(roomId)?.use { room ->
+            room.setIsLowPriority(isArchived)
         }
     }
 

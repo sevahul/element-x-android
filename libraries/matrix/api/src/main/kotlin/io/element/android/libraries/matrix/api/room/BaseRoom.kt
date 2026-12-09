@@ -159,6 +159,11 @@ interface BaseRoom : Closeable {
     suspend fun setIsFavorite(isFavorite: Boolean): Result<Unit>
 
     /**
+     * Mark the room as low priority, which is how archived chats are stored.
+     */
+    suspend fun setIsLowPriority(isLowPriority: Boolean): Result<Unit>
+
+    /**
      * Mark the room as read by trying to attach an unthreaded read receipt to the latest room event.
      *
      * Note this will instantiate a new timeline, which is an expensive operation.

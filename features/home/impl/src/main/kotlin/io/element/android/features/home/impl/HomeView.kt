@@ -62,7 +62,9 @@ import io.element.android.libraries.designsystem.theme.components.HorizontalFloa
 import io.element.android.libraries.designsystem.theme.components.HorizontalFloatingToolbarItem
 import io.element.android.libraries.designsystem.theme.components.HorizontalFloatingToolbarSeparator
 import io.element.android.libraries.designsystem.theme.components.Icon
+import io.element.android.libraries.designsystem.components.button.BackButton
 import io.element.android.libraries.designsystem.theme.components.Scaffold
+import io.element.android.libraries.designsystem.theme.components.TopAppBar
 import io.element.android.libraries.designsystem.utils.lazyColumnContentPadding
 import io.element.android.libraries.designsystem.utils.scaffoldScrollableContentInsets
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarHost
@@ -185,6 +187,8 @@ private fun HomeScaffold(
     BackHandler(enabled = state.isBackHandlerEnabled) {
         if (state.currentHomeNavigationBarItem != HomeNavigationBarItem.Chats) {
             state.eventSink(HomeEvent.SelectHomeNavigationBarItem(HomeNavigationBarItem.Chats))
+        } else if (roomListState.isShowingArchive) {
+            roomListState.eventSink(RoomListEvent.ShowArchive(false))
         } else {
             val spaceFiltersState = state.roomListState.spaceFiltersState
             if (spaceFiltersState is SpaceFiltersState.Selected) {
@@ -199,7 +203,14 @@ private fun HomeScaffold(
     Scaffold(
         modifier = modifier,
         topBar = {
-            HomeTopBar(
+            if (state.currentHomeNavigationBarItem == HomeNavigationBarItem.Chats && roomListState.isShowingArchive) {
+                TopAppBar(
+                    titleStr = stringResource(R.string.screen_roomlist_archived_chats),
+                    navigationIcon = {
+                        BackButton(onClick = { roomListState.eventSink(RoomListEvent.ShowArchive(false)) })
+                    },
+                )
+            } else HomeTopBar(
                 selectedNavigationItem = state.currentHomeNavigationBarItem,
                 currentUserAndNeighbors = state.currentUserAndNeighbors,
                 showAvatarIndicator = state.showAvatarIndicator,

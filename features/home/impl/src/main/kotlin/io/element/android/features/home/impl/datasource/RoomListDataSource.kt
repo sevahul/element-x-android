@@ -49,6 +49,9 @@ private const val EXTENDED_VISIBILITY_RANGE_SIZE = 40
 private const val SUBSCRIBE_TO_VISIBLE_ROOMS_DEBOUNCE_IN_MILLIS = 300L
 private const val PAGINATION_THRESHOLD = 3 * PAGE_SIZE
 
+// Large enough to hold every archived room, so the "Archived chats" row can count the unread ones.
+private const val ARCHIVED_PAGE_SIZE = 1000
+
 @Inject
 @SingleIn(SessionScope::class)
 class RoomListDataSource(
@@ -71,6 +74,11 @@ class RoomListDataSource(
         source = RoomList.Source.All,
         coroutineScope = sessionCoroutineScope
     )
+    private val archivedRoomList = roomListService.createRoomList(
+        pageSize = ARCHIVED_PAGE_SIZE,
+        source = RoomList.Source.All,
+        coroutineScope = sessionCoroutineScope
+    )
     private val _roomSummariesFlow = MutableSharedFlow<ImmutableList<RoomListRoomSummary>>(replay = 1)
 
     private val lock = Mutex()
@@ -82,6 +90,15 @@ class RoomListDataSource(
     val roomSummariesFlow: Flow<ImmutableList<RoomListRoomSummary>> = _roomSummariesFlow
 
     val loadingState = roomList.loadingState
+
+    /**
+     * The rooms tagged as low priority, which is how archived chats are stored.
+     */
+    val archivedRoomsFlow: Flow<List<RoomSummary>> = archivedRoomList.summaries
+
+    suspend fun startArchivedRooms() {
+        archivedRoomList.updateFilter(RoomListFilter.LowPriority)
+    }
 
     fun launchIn(coroutineScope: CoroutineScope): Job {
         return roomList

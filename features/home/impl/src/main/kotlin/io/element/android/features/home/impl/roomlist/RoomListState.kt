@@ -34,9 +34,10 @@ data class RoomListState(
     val acceptDeclineInviteState: AcceptDeclineInviteState,
     val hideInvitesAvatars: Boolean,
     val canReportRoom: Boolean,
+    val isShowingArchive: Boolean = false,
     val eventSink: (RoomListEvent) -> Unit,
 ) {
-    val displayFilters = contentState is RoomListContentState.Rooms
+    val displayFilters = contentState is RoomListContentState.Rooms && !isShowingArchive
 
     sealed interface ContextMenu {
         data object Hidden : ContextMenu
@@ -46,6 +47,7 @@ data class RoomListState(
             val isDm: Boolean,
             val isFavorite: Boolean,
             val hasNewContent: Boolean,
+            val isArchived: Boolean = false,
         ) : ContextMenu
     }
 
@@ -78,5 +80,15 @@ sealed interface RoomListContentState {
         val summaries: ImmutableList<RoomListRoomSummary>,
         val seenRoomInvites: ImmutableSet<RoomId>,
         val showAllActivity: Boolean,
+        val archivedChats: ArchivedChatsSummary? = null,
     ) : RoomListContentState
 }
+
+/**
+ * What the "Archived chats" row at the top of the room list shows.
+ */
+@Immutable
+data class ArchivedChatsSummary(
+    val names: ImmutableList<String>,
+    val unreadCount: Int,
+)

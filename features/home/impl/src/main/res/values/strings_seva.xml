@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="screen_roomlist_archived_chats">Archived chats</string>
+    <string name="screen_roomlist_archive">Archive</string>
+    <string name="screen_roomlist_unarchive">Unarchive</string>
+</resources>
