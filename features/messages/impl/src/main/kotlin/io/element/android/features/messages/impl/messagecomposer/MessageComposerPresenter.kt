@@ -342,6 +342,10 @@ class MessageComposerPresenter(
                         addRecentEmoji(event.emoji).onFailure { Timber.e(it, "Failed to save recent emoji") }
                     }
                 }
+                is MessageComposerEvent.PickAttachmentSource.Media -> {
+                    showAttachmentSourcePicker = false
+                    localCoroutineScope.handlePickedMediaList(event.uris)
+                }
                 MessageComposerEvent.PickAttachmentSource.FromGallery -> localCoroutineScope.launch {
                     showAttachmentSourcePicker = false
                     if (isSendGalleryMessagesEnabled) {

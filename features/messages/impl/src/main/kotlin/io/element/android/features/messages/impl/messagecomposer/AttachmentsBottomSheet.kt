@@ -8,6 +8,21 @@
 
 package io.element.android.features.messages.impl.messagecomposer
 
+import io.element.android.libraries.designsystem.theme.components.Icon
+import io.element.android.compound.theme.ElementTheme
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.imePadding
@@ -89,6 +104,10 @@ internal fun AttachmentsBottomSheet(
     }
 }
 
+/**
+ * Like Telegram's attachment menu: the recent photos and videos, to pick from straight away, and the other kinds of
+ * attachment in a row of tabs below them.
+ */
 @Composable
 private fun AttachmentSourcePickerMenu(
     state: MessageComposerState,
@@ -100,58 +119,65 @@ private fun AttachmentSourcePickerMenu(
         modifier = Modifier
             .navigationBarsPadding()
             .imePadding()
-            .verticalScroll(rememberScrollState())
     ) {
-        ListItem(
-            onClick = { state.eventSink(MessageComposerEvent.PickAttachmentSource.PhotoFromCamera) },
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.TakePhoto())),
-            content = { Text(stringResource(R.string.screen_room_attachment_source_camera_photo)) },
+        RecentMediaGrid(
+            onCameraClick = { state.eventSink(MessageComposerEvent.PickAttachmentSource.PhotoFromCamera) },
+            onSend = { uris -> state.eventSink(MessageComposerEvent.PickAttachmentSource.Media(uris)) },
+            modifier = Modifier.heightIn(max = 440.dp),
         )
-        ListItem(
-            onClick = { state.eventSink(MessageComposerEvent.PickAttachmentSource.VideoFromCamera) },
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.VideoCall())),
-            content = { Text(stringResource(R.string.screen_room_attachment_source_camera_video)) },
-        )
-        ListItem(
-            onClick = { state.eventSink(MessageComposerEvent.PickAttachmentSource.VideoMessage) },
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.VideoCallSolid())),
-            content = { Text(stringResource(R.string.screen_room_attachment_source_video_message)) },
-        )
-        ListItem(
-            onClick = { state.eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery) },
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Image())),
-            content = { Text(stringResource(R.string.screen_room_attachment_source_gallery)) },
-        )
-        ListItem(
-            onClick = { state.eventSink(MessageComposerEvent.PickAttachmentSource.FromFiles) },
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Attachment())),
-            content = { Text(stringResource(R.string.screen_room_attachment_source_files)) },
-        )
-        if (state.canShareLocation) {
-            ListItem(
-                onClick = {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            AttachmentTab(CompoundIcons.Image(), stringResource(R.string.screen_room_attachment_tab_gallery)) {
+                state.eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery)
+            }
+            AttachmentTab(CompoundIcons.Attachment(), stringResource(R.string.screen_room_attachment_tab_file)) {
+                state.eventSink(MessageComposerEvent.PickAttachmentSource.FromFiles)
+            }
+            if (state.canShareLocation) {
+                AttachmentTab(CompoundIcons.LocationPin(), stringResource(R.string.screen_room_attachment_tab_location)) {
                     state.eventSink(MessageComposerEvent.PickAttachmentSource.Location)
                     onSendLocationClick()
-                },
-                leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.LocationPin())),
-                content = { Text(stringResource(R.string.screen_room_attachment_source_location)) },
-            )
-        }
-        ListItem(
-            onClick = {
+                }
+            }
+            AttachmentTab(CompoundIcons.Polls(), stringResource(R.string.screen_room_attachment_tab_poll)) {
                 state.eventSink(MessageComposerEvent.PickAttachmentSource.Poll)
                 onCreatePollClick()
-            },
-            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Polls())),
-            content = { Text(stringResource(R.string.screen_room_attachment_source_poll)) },
-        )
-        if (enableTextFormatting) {
-            ListItem(
-                onClick = { state.eventSink(MessageComposerEvent.ToggleTextFormatting(enabled = true)) },
-                leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.TextFormatting())),
-                content = { Text(stringResource(R.string.screen_room_attachment_text_formatting)) },
-            )
+            }
+            AttachmentTab(CompoundIcons.VideoCallSolid(), stringResource(R.string.screen_room_attachment_tab_video_message)) {
+                state.eventSink(MessageComposerEvent.PickAttachmentSource.VideoMessage)
+            }
+            AttachmentTab(CompoundIcons.VideoCall(), stringResource(R.string.screen_room_attachment_tab_video)) {
+                state.eventSink(MessageComposerEvent.PickAttachmentSource.VideoFromCamera)
+            }
+            if (enableTextFormatting) {
+                AttachmentTab(CompoundIcons.TextFormatting(), stringResource(R.string.screen_room_attachment_tab_formatting)) {
+                    state.eventSink(MessageComposerEvent.ToggleTextFormatting(enabled = true))
+                }
+            }
         }
+    }
+}
+
+@Composable
+private fun AttachmentTab(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(26.dp))
+        Text(text = label, style = ElementTheme.typography.fontBodySmMedium, color = ElementTheme.colors.textSecondary)
     }
 }
 

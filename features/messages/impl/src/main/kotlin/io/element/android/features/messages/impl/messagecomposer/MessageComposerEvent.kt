@@ -29,6 +29,9 @@ sealed interface MessageComposerEvent {
     data class InsertEmoji(val emoji: String) : MessageComposerEvent
     sealed interface PickAttachmentSource : MessageComposerEvent {
         data object FromGallery : PickAttachmentSource
+
+        /** Photos and videos picked from the attachment menu's recent ones. */
+        data class Media(val uris: List<android.net.Uri>) : PickAttachmentSource
         data object FromFiles : PickAttachmentSource
         data object PhotoFromCamera : PickAttachmentSource
         data object VideoFromCamera : PickAttachmentSource
