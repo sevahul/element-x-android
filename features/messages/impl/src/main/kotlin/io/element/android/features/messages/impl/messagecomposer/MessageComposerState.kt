@@ -32,6 +32,7 @@ data class MessageComposerState(
     val resolveAtRoomMentionDisplay: () -> TextDisplay,
     val slashCommandAction: AsyncAction<Unit>,
     val eventSink: (MessageComposerEvent) -> Unit,
+    val showVideoMessageRecorder: Boolean = false,
 )
 
 sealed interface ComposerEmojiPickerState {

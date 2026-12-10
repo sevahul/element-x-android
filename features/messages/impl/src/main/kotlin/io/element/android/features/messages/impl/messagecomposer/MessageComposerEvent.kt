@@ -12,6 +12,7 @@ import android.net.Uri
 import io.element.android.libraries.textcomposer.mentions.ResolvedSuggestion
 import io.element.android.libraries.textcomposer.model.MessageComposerMode
 import io.element.android.libraries.textcomposer.model.Suggestion
+import java.io.File
 
 sealed interface MessageComposerEvent {
     data object ToggleFullScreenState : MessageComposerEvent
@@ -30,6 +31,7 @@ sealed interface MessageComposerEvent {
         data object FromFiles : PickAttachmentSource
         data object PhotoFromCamera : PickAttachmentSource
         data object VideoFromCamera : PickAttachmentSource
+        data object VideoMessage : PickAttachmentSource
         data object Location : PickAttachmentSource
         data object Poll : PickAttachmentSource
     }
@@ -41,4 +43,6 @@ sealed interface MessageComposerEvent {
     data class InsertSuggestion(val resolvedSuggestion: ResolvedSuggestion) : MessageComposerEvent
     data object SaveDraft : MessageComposerEvent
     data object ClearSlashError : MessageComposerEvent
+    data class SendVideoMessage(val file: File) : MessageComposerEvent
+    data object DismissVideoMessageRecorder : MessageComposerEvent
 }

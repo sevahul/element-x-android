@@ -110,6 +110,7 @@ class EventMessageMapper {
                 formattedCaption = type.content.formattedCaption?.map(),
                 source = type.content.source.map(),
                 info = type.content.info?.map(),
+                circle = type.content.circle,
             )
         }
         is RustMessageType.Location -> {

@@ -83,6 +83,7 @@ import io.element.android.features.messages.impl.messagecomposer.suggestions.Sug
 import io.element.android.features.messages.impl.pinned.banner.PinnedMessagesBannerState
 import io.element.android.features.messages.impl.pinned.banner.PinnedMessagesBannerView
 import io.element.android.features.messages.impl.pinned.banner.PinnedMessagesBannerViewDefaults
+import io.element.android.features.messages.impl.roundvideo.RoundVideoRecorder
 import io.element.android.features.messages.impl.timeline.FOCUS_ON_PINNED_EVENT_DEBOUNCE_DURATION_IN_MILLIS
 import io.element.android.features.messages.impl.timeline.SelectionAction
 import io.element.android.features.messages.impl.timeline.SelectionState
@@ -147,10 +148,10 @@ import io.element.android.libraries.matrix.ui.media.contentvalidation.LocalEvent
 import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.wysiwyg.link.Link
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableSet
 import timber.log.Timber
-import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -610,6 +611,13 @@ private fun MessagesViewContent(
             onCreatePollClick = onCreatePollClick,
             enableTextFormatting = state.enableTextFormatting,
         )
+
+        if (state.composerState.showVideoMessageRecorder) {
+            RoundVideoRecorder(
+                onRecorded = { file -> state.composerState.eventSink(MessageComposerEvent.SendVideoMessage(file)) },
+                onDismiss = { state.composerState.eventSink(MessageComposerEvent.DismissVideoMessageRecorder) },
+            )
+        }
 
         if (state.voiceMessageComposerState.showPermissionRationaleDialog) {
             VoiceMessagePermissionRationaleDialog(

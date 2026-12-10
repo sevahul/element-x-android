@@ -21,7 +21,8 @@ fun RustVideoInfo.map(): VideoInfo = VideoInfo(
     size = size?.toLong(),
     thumbnailInfo = thumbnailInfo?.map(),
     thumbnailSource = thumbnailSource?.map(),
-    blurhash = blurhash
+    blurhash = blurhash,
+    circle = circle,
 )
 
 fun VideoInfo.map(): RustVideoInfo = RustVideoInfo(
@@ -32,5 +33,6 @@ fun VideoInfo.map(): RustVideoInfo = RustVideoInfo(
     size = size?.toULong(),
     thumbnailInfo = thumbnailInfo?.map(),
     thumbnailSource = null,
-    blurhash = blurhash
+    blurhash = blurhash,
+    circle = circle,
 )

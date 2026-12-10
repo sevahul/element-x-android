@@ -3,4 +3,7 @@
     <string name="screen_room_timeline_transcribe">Transcribe</string>
     <string name="screen_room_timeline_transcribing">Transcribing…</string>
     <string name="screen_room_timeline_transcription_failed">Couldn\'t transcribe this message</string>
+    <string name="screen_room_attachment_source_video_message">Video message</string>
+    <string name="screen_room_video_message_hint">Tap to record</string>
+    <string name="screen_room_video_message_switch_camera">Switch camera</string>
 </resources>

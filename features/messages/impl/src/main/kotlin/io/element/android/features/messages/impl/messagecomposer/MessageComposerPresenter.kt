@@ -40,12 +40,14 @@ import io.element.android.features.messages.impl.attachments.preview.error.sendA
 import io.element.android.features.messages.impl.draft.ComposerDraftService
 import io.element.android.features.messages.impl.messagecomposer.suggestions.RoomAliasSuggestionsDataSource
 import io.element.android.features.messages.impl.messagecomposer.suggestions.SuggestionsProcessor
+import io.element.android.features.messages.impl.roundvideo.RoundVideoProcessor
 import io.element.android.features.messages.impl.timeline.TimelineController
 import io.element.android.libraries.architecture.AsyncAction
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.core.extensions.runCatchingExceptions
 import io.element.android.libraries.core.mimetype.MimeTypes
+import io.element.android.libraries.core.mimetype.MimeTypes.Any as AnyMimeTypes
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
@@ -76,6 +78,7 @@ import io.element.android.libraries.matrix.ui.messages.reply.map
 import io.element.android.libraries.mediapickers.api.PickerProvider
 import io.element.android.libraries.mediaupload.api.MediaOptimizationConfigProvider
 import io.element.android.libraries.mediaupload.api.MediaSenderFactory
+import io.element.android.libraries.mediaupload.api.MediaUploadInfo
 import io.element.android.libraries.mediaviewer.api.local.LocalMediaFactory
 import io.element.android.libraries.permissions.api.PermissionsEvent
 import io.element.android.libraries.permissions.api.PermissionsPresenter
@@ -97,6 +100,8 @@ import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analyticsproviders.api.trackers.captureInteraction
 import io.element.android.wysiwyg.compose.RichTextEditorState
 import io.element.android.wysiwyg.display.TextDisplay
+import java.io.File
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
@@ -115,8 +120,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
-import kotlin.time.Duration.Companion.seconds
-import io.element.android.libraries.core.mimetype.MimeTypes.Any as AnyMimeTypes
 
 @Suppress("LargeClass")
 @AssistedInject
@@ -130,6 +133,7 @@ class MessageComposerPresenter(
     private val sessionPreferencesStore: SessionPreferencesStore,
     private val localMediaFactory: LocalMediaFactory,
     mediaSenderFactory: MediaSenderFactory,
+    private val roundVideoProcessor: RoundVideoProcessor,
     private val snackbarDispatcher: SnackbarDispatcher,
     private val analyticsService: AnalyticsService,
     private val locationService: LocationService,
@@ -220,6 +224,7 @@ class MessageComposerPresenter(
             mutableStateOf(false)
         }
         var showAttachmentSourcePicker: Boolean by remember { mutableStateOf(false) }
+        var showVideoMessageRecorder: Boolean by remember { mutableStateOf(false) }
         var showEmojiPicker: Boolean by remember { mutableStateOf(false) }
         // The picker presenter is composed only while the picker is visible, so recent emojis reload each time it opens.
         val emojiPickerState = if (showEmojiPicker) {
@@ -373,6 +378,16 @@ class MessageComposerPresenter(
                     showAttachmentSourcePicker = false
                     // Navigation to the create poll screen is done at the view layer
                 }
+                MessageComposerEvent.PickAttachmentSource.VideoMessage -> {
+                    showAttachmentSourcePicker = false
+                    showVideoMessageRecorder = true
+                }
+                MessageComposerEvent.DismissVideoMessageRecorder -> showVideoMessageRecorder = false
+                is MessageComposerEvent.SendVideoMessage -> {
+                    showVideoMessageRecorder = false
+                    val inReplyToEventId = (messageComposerContext.composerMode as? MessageComposerMode.Reply)?.eventId
+                    localCoroutineScope.launch { sendVideoMessage(event.file, inReplyToEventId) }
+                }
                 is MessageComposerEvent.ToggleTextFormatting -> {
                     showAttachmentSourcePicker = false
                     // The emoji picker is available only alongside the markdown editor.
@@ -456,6 +471,7 @@ class MessageComposerPresenter(
             mode = messageComposerContext.composerMode,
             isInThreadTimeline = isInThread,
             showAttachmentSourcePicker = showAttachmentSourcePicker,
+            showVideoMessageRecorder = showVideoMessageRecorder,
             emojiPickerState = emojiPickerState,
             showTextFormatting = showTextFormatting,
             canShareLocation = canShareLocation,
@@ -728,6 +744,24 @@ class MessageComposerPresenter(
             messageComposerContext.composerMode = MessageComposerMode.Normal
         }
     }
+
+    /** Sends a recorded video message as a circle (MSC4546), which the Telegram bridge turns into a Telegram video message. */
+    private suspend fun sendVideoMessage(file: File, inReplyToEventId: EventId?) = runCatchingExceptions {
+        val square = roundVideoProcessor.cropToSquare(file)
+        file.delete()
+        val uploadInfo = mediaSender.preProcessMedia(
+            uri = Uri.fromFile(square),
+            mimeType = MimeTypes.Mp4,
+            mediaOptimizationConfig = mediaOptimizationConfigProvider.get(),
+        ).getOrThrow()
+        val circle = (uploadInfo as? MediaUploadInfo.Video)?.let { it.copy(videoInfo = it.videoInfo.copy(circle = true)) } ?: uploadInfo
+        mediaSender.sendPreProcessedMedia(circle, caption = null, formattedCaption = null, inReplyToEventId = inReplyToEventId).getOrThrow()
+    }
+        .onFailure { cause ->
+            Timber.e(cause, "Failed to send video message")
+            if (cause is CancellationException) throw cause
+            snackbarDispatcher.post(SnackbarMessage(sendAttachmentError(cause)))
+        }
 
     private suspend fun sendMedia(
         uri: Uri,

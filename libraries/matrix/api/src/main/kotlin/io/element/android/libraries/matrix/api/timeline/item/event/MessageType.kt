@@ -81,7 +81,9 @@ data class VideoMessageType(
     override val caption: String?,
     override val formattedCaption: FormattedBody?,
     val source: MediaSource,
-    val info: VideoInfo?
+    val info: VideoInfo?,
+    // Displayed as a circle, like Telegram's video messages (MSC4546).
+    val circle: Boolean = false,
 ) : MessageTypeWithAttachment
 
 data class FileMessageType(

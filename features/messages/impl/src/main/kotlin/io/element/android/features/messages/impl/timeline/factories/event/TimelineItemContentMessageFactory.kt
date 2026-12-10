@@ -218,7 +218,7 @@ class TimelineItemContentMessageFactory(
                     formattedFileSize = fileSizeFormatter.format(messageType.info?.size ?: 0),
                     fileExtension = fileExtensionExtractor.extractFromName(messageType.filename),
                     isGif = flags.isGif,
-                    isRound = flags.isRound,
+                    isRound = messageType.circle || flags.isRound,
                 )
             }
             is AudioMessageType -> {

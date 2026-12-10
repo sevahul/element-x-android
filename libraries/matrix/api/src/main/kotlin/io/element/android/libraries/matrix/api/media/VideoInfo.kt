@@ -18,5 +18,7 @@ data class VideoInfo(
     val size: Long?,
     val thumbnailInfo: ThumbnailInfo?,
     val thumbnailSource: MediaSource?,
-    val blurhash: String?
+    val blurhash: String?,
+    // Sends the video as a circle, like Telegram's video messages (MSC4546).
+    val circle: Boolean = false,
 )

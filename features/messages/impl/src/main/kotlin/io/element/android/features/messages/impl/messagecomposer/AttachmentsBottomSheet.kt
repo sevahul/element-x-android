@@ -113,6 +113,11 @@ private fun AttachmentSourcePickerMenu(
             content = { Text(stringResource(R.string.screen_room_attachment_source_camera_video)) },
         )
         ListItem(
+            onClick = { state.eventSink(MessageComposerEvent.PickAttachmentSource.VideoMessage) },
+            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.VideoCallSolid())),
+            content = { Text(stringResource(R.string.screen_room_attachment_source_video_message)) },
+        )
+        ListItem(
             onClick = { state.eventSink(MessageComposerEvent.PickAttachmentSource.FromGallery) },
             leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Image())),
             content = { Text(stringResource(R.string.screen_room_attachment_source_gallery)) },
