@@ -133,6 +133,10 @@ class RustMatrixClientFactory(
         val syncService = client.syncService()
             .use { it.withSharePos(true) }
             .use { it.withOfflineMode() }
+            // A few recent events of each room rather than one, so the room list finds the latest message even when
+            // reactions or membership changes came after it, like history imported by a bridge: else the room is
+            // sorted by when it was bridged.
+            .use { it.withRoomListTimelineLimit(10u) }
             .use { it.finish() }
 
         innerMatrixClientFactory.create(

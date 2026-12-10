@@ -24,6 +24,9 @@ private val WHATSAPP_USER = Regex("^@whatsapp_")
 // The WhatsApp bridge puts the number in the topic of private chats: "WhatsApp private chat · +4312345678".
 private val WHATSAPP_TOPIC_PHONE = Regex("· \\+(\\d+)")
 
+/** Whether a room with these members is bridged from Telegram or WhatsApp, which its call buttons open. */
+fun isNativeChat(members: List<String>): Boolean = members.any { TELEGRAM_USER.containsMatchIn(it) || WHATSAPP_USER.containsMatchIn(it) }
+
 private val TELEGRAM_PACKAGES = listOf("org.telegram.messenger", "org.telegram.messenger.web")
 private val WHATSAPP_PACKAGES = listOf("com.whatsapp", "com.whatsapp.w4b")
 

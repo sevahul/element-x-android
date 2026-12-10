@@ -7,6 +7,8 @@
 
 package io.element.android.features.home.impl.datasource
 
+import io.element.android.libraries.matrix.api.timeline.item.event.RoomMembershipContent
+import io.element.android.libraries.matrix.api.roomlist.LatestEventValue
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.element.android.features.home.impl.inbox.Inbox
@@ -65,6 +67,8 @@ class InboxDataSource(
     @SessionCoroutineScope
     sessionCoroutineScope: CoroutineScope,
 ) {
+    private val sessionId = client.sessionId
+
     private val allRoomList = roomListService.createRoomList(
         pageSize = ALL_ROOMS_PAGE_SIZE,
         source = RoomList.Source.All,
@@ -89,7 +93,9 @@ class InboxDataSource(
     val inboxesFlow: Flow<Inboxes> = combine(bridgedRoomIdsFlow, allRoomList.summaries) { bridgedRoomIds, rooms ->
         if (bridgedRoomIds.isEmpty()) return@combine Inboxes.NONE
         val allBridgedRoomIds = bridgedRoomIds.values.flatten().toSet()
-        val chatRooms = rooms.filterNot { it.info.isSpace }
+        // Like in Telegram, a bridged chat without any message, e.g. a Messenger message request with no history,
+        // isn't listed until a message comes: it would show the bridge adding the user, from when it was bridged.
+        val chatRooms = rooms.filterNot { it.info.isSpace || (it.roomId in allBridgedRoomIds && it.hasNoMessages()) }
         val networks = bridgedRoomIds.keys.sorted()
         Inboxes(
             summaries = buildList {
@@ -102,10 +108,11 @@ class InboxDataSource(
             },
             filters = buildMap {
                 // Sorted, so the filter only changes when the rooms in the inbox change.
-                put(Inbox.All, null)
+                put(Inbox.All, RoomListFilter.Identifiers(chatRooms.map { it.roomId }.sortedBy { it.value }))
                 put(Inbox.Matrix, RoomListFilter.Identifiers(chatRooms.map { it.roomId }.filterNot { it in allBridgedRoomIds }.sortedBy { it.value }))
                 networks.forEach { network ->
-                    put(Inbox.Network(network), RoomListFilter.Identifiers(bridgedRoomIds.getValue(network).sortedBy { it.value }))
+                    val chatRoomIds = chatRooms.map { it.roomId }.toSet()
+                    put(Inbox.Network(network), RoomListFilter.Identifiers(bridgedRoomIds.getValue(network).filter { it in chatRoomIds }.sortedBy { it.value }))
                 }
             },
             roomInboxes = RoomInboxes(
@@ -144,5 +151,11 @@ class InboxDataSource(
         isInInbox(room.roomId) &&
             !room.info.isLowPriority &&
             (room.info.numUnreadNotifications > 0 || room.info.isMarkedUnread)
+    }
+
+    private fun RoomSummary.hasNoMessages(): Boolean = when (val latest = latestEvent) {
+        LatestEventValue.None -> true
+        is LatestEventValue.Remote -> (latest.content as? RoomMembershipContent)?.userId == sessionId
+        is LatestEventValue.Local, is LatestEventValue.RoomInvite -> false
     }
 }

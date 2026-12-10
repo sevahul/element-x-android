@@ -8,6 +8,7 @@
 
 package io.element.android.features.messages.impl
 
+import io.element.android.libraries.designsystem.theme.components.IconButton
 import io.element.android.libraries.textcomposer.model.VoiceMessageState
 import io.element.android.features.messages.impl.roundvideo.RecorderPopup
 import io.element.android.features.messages.impl.roundvideo.HoldRecordingBar
@@ -327,6 +328,7 @@ fun MessagesView(
                                 menuActions = {
                                     MessagesMenuActions(
                                         displayThreads = state.timelineState.timelineMode !is Timeline.Mode.Thread && state.threads.hasThreads,
+                                        isNativeChat = state.isNativeChat,
                                         roomCallState = state.roomCallState,
                                         onJoinCallClick = onJoinCallClick,
                                         onThreadsListClick = onThreadsListClick
@@ -555,6 +557,7 @@ fun MessagesView(
 @Composable
 internal fun RowScope.MessagesMenuActions(
     displayThreads: Boolean,
+    isNativeChat: Boolean = false,
     roomCallState: RoomCallState,
     onJoinCallClick: (isAudioCall: Boolean) -> Unit,
     onThreadsListClick: () -> Unit,
@@ -567,10 +570,20 @@ internal fun RowScope.MessagesMenuActions(
         )
         Spacer(Modifier.width(8.dp))
     }
-    CallMenuItem(
-        roomCallState = roomCallState,
-        onJoinCallClick = onJoinCallClick,
-    )
+    if (isNativeChat) {
+        // Matrix calls aren't possible in a bridged chat, so its buttons open it in Telegram or WhatsApp.
+        IconButton(onClick = { onJoinCallClick(true) }) {
+            Icon(CompoundIcons.VoiceCallSolid(), contentDescription = stringResource(CommonStrings.a11y_start_voice_call))
+        }
+        IconButton(onClick = { onJoinCallClick(false) }) {
+            Icon(CompoundIcons.VideoCallSolid(), contentDescription = stringResource(CommonStrings.a11y_start_call))
+        }
+    } else {
+        CallMenuItem(
+            roomCallState = roomCallState,
+            onJoinCallClick = onJoinCallClick,
+        )
+    }
     Spacer(Modifier.width(8.dp))
 }
 

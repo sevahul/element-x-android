@@ -8,6 +8,7 @@
 
 package io.element.android.features.messages.impl
 
+import io.element.android.features.messages.impl.nativechat.isNativeChat
 import io.element.android.libraries.matrix.api.room.RoomNotificationMode
 import io.element.android.libraries.matrix.api.notificationsettings.NotificationSettingsService
 import androidx.compose.runtime.Composable
@@ -193,6 +194,9 @@ class MessagesPresenter(
         val readReceiptBottomSheetState = readReceiptBottomSheetPresenter.present()
         val pinnedMessagesBannerState = pinnedMessagesBannerPresenter.present()
         val roomCallState = roomCallStatePresenter.present()
+        val isNativeChat by produceState(false, room.roomId) {
+            value = isNativeChat(room.getMembers(limit = 10).getOrNull().orEmpty().map { it.userId.value })
+        }
         val roomMemberModerationState = roomMemberModerationPresenter.present()
         val threadsList by produceState(persistentListOf()) {
             room.threadsListService.subscribeToItemUpdates()
@@ -375,6 +379,7 @@ class MessagesPresenter(
             enableTextFormatting = MessageComposerConfig.ENABLE_RICH_TEXT_EDITING,
             roomCallState = roomCallState,
             isMuted = roomInfo.userDefinedNotificationMode == RoomNotificationMode.MUTE,
+            isNativeChat = isNativeChat,
             appName = buildMeta.applicationName,
             pinnedMessagesBannerState = pinnedMessagesBannerState,
             dmUserVerificationState = dmUserVerificationState,

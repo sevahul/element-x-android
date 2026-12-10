@@ -56,6 +56,8 @@ data class MessagesState(
     val roomCallState: RoomCallState,
     // Whether the user muted the room, for the room's quick menu.
     val isMuted: Boolean = false,
+    // A chat bridged from Telegram or WhatsApp: its call buttons open it there, as calls can't be bridged.
+    val isNativeChat: Boolean = false,
     val appName: String,
     val pinnedMessagesBannerState: PinnedMessagesBannerState,
     val dmUserVerificationState: IdentityState?,
