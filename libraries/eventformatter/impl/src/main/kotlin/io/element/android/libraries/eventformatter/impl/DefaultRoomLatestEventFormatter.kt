@@ -144,7 +144,12 @@ class DefaultRoomLatestEventFormatter(
                 messageType.toPlainText(permalinkParser)
             }
             is VideoMessageType -> {
-                messageType.toPlainText(permalinkParser).prefixWith(sp.getString(CommonStrings.common_video))
+                if (messageType.circle) {
+                    // Like Telegram: a video message has no meaningful name to show.
+                    sp.getString(R.string.common_video_message)
+                } else {
+                    messageType.toPlainText(permalinkParser).prefixWith(sp.getString(CommonStrings.common_video))
+                }
             }
             is ImageMessageType -> {
                 messageType.toPlainText(permalinkParser).prefixWith(sp.getString(CommonStrings.common_image))
