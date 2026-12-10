@@ -329,7 +329,7 @@ class DefaultRoomLatestEventFormatterTest : RobolectricTest() {
 
         val youJoinedRoomEvent = createLatestEvent(sentByYou = true, senderDisplayName = null, content = youContent)
         val youJoinedRoom = formatter.format(youJoinedRoomEvent, false)
-        assertThat(youJoinedRoom).isEqualTo("You joined the room")
+        assertThat(youJoinedRoom).isNull()
 
         val someoneJoinedRoomEvent = createLatestEvent(sentByYou = false, senderDisplayName = otherName, content = someoneContent)
         val someoneJoinedRoom = formatter.format(someoneJoinedRoomEvent, false)
@@ -487,7 +487,7 @@ class DefaultRoomLatestEventFormatterTest : RobolectricTest() {
 
         val youAcceptedInviteEvent = createLatestEvent(sentByYou = true, senderDisplayName = null, content = youContent)
         val youAcceptedInvite = formatter.format(youAcceptedInviteEvent, false)
-        assertThat(youAcceptedInvite).isEqualTo("You accepted the invite")
+        assertThat(youAcceptedInvite).isNull()
 
         val someoneAcceptedInviteEvent = createLatestEvent(sentByYou = false, senderDisplayName = otherName, content = someoneContent)
         val someoneAcceptedInvite = formatter.format(someoneAcceptedInviteEvent, false)

@@ -5,6 +5,7 @@
     <string name="screen_roomlist_unarchive">Unarchive</string>
     <string name="screen_roomlist_inbox_matrix">Matrix</string>
     <string name="screen_roomlist_inbox_all">All</string>
+    <string name="screen_roomlist_a11y_pinned">Pinned</string>
     <string name="screen_roomlist_filters">Filters</string>
     <string name="screen_roomlist_sync_connecting">Connecting…</string>
     <string name="screen_roomlist_sync_offline">Waiting for network…</string>

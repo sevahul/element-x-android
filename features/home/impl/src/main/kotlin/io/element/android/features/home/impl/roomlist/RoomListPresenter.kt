@@ -270,6 +270,7 @@ class RoomListPresenter(
             archivedRooms = archivedRooms,
             isRefreshing = isRefreshing,
             showArchivedChatsRow = isPlainChatList,
+            showPinnedFavorites = isPlainChatList && isPinFavoritesEnabled,
         )
 
         return RoomListState(
@@ -342,6 +343,7 @@ class RoomListPresenter(
         archivedRooms: List<RoomSummary>,
         isRefreshing: Boolean,
         showArchivedChatsRow: Boolean,
+        showPinnedFavorites: Boolean,
     ): RoomListContentState {
         val archivedChats = archivedRooms.takeIf { showArchivedChatsRow && it.isNotEmpty() }?.let { rooms ->
             val isUnread = { room: RoomSummary -> room.info.numUnreadMessages > 0 || room.info.isMarkedUnread }
@@ -390,6 +392,7 @@ class RoomListPresenter(
                     seenRoomInvites = seenRoomInvites.toImmutableSet(),
                     archivedChats = archivedChats,
                     isRefreshing = isRefreshing,
+                    showPinnedFavorites = showPinnedFavorites,
                 )
             }
         }

@@ -83,6 +83,7 @@ internal fun RoomSummaryRow(
     modifier: Modifier = Modifier,
     showUnreadCount: Boolean = false,
     showAllActivity: Boolean = false,
+    showPinned: Boolean = false,
     eventSink: (RoomListEvent) -> Unit,
 ) {
     Box(modifier = modifier) {
@@ -134,7 +135,12 @@ internal fun RoomSummaryRow(
                         isHighlighted = room.isHighlighted,
                         dmUserStatus = room.dmUserStatus,
                     )
-                    MessagePreviewAndIndicatorRow(room = room, showUnreadCount = showUnreadCount, showAllActivity = showAllActivity)
+                    MessagePreviewAndIndicatorRow(
+                        room = room,
+                        showUnreadCount = showUnreadCount,
+                        showAllActivity = showAllActivity,
+                        showPinned = showPinned,
+                    )
                 }
             }
             RoomSummaryDisplayType.KNOCKED -> {
@@ -282,6 +288,7 @@ private fun MessagePreviewAndIndicatorRow(
     room: RoomListRoomSummary,
     showUnreadCount: Boolean,
     showAllActivity: Boolean,
+    showPinned: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -371,6 +378,9 @@ private fun MessagePreviewAndIndicatorRow(
                     count = room.unreadIndicatorCount(showUnreadCount = showUnreadCount, showAllActivity = showAllActivity),
                     contentDescription = contentDescription,
                 )
+            } else if (showPinned) {
+                // Like Telegram: a pinned chat without unread messages shows a pin instead of a badge.
+                PinnedIndicatorAtom()
             }
         }
     }
@@ -446,6 +456,16 @@ private fun NotificationOffIndicatorAtom() {
         modifier = Modifier.size(16.dp),
         contentDescription = stringResource(CommonStrings.a11y_notifications_muted),
         imageVector = CompoundIcons.NotificationsOffSolid(),
+        tint = ElementTheme.colors.iconQuaternary,
+    )
+}
+
+@Composable
+private fun PinnedIndicatorAtom() {
+    Icon(
+        modifier = Modifier.size(16.dp),
+        contentDescription = stringResource(R.string.screen_roomlist_a11y_pinned),
+        imageVector = CompoundIcons.Pin(),
         tint = ElementTheme.colors.iconQuaternary,
     )
 }

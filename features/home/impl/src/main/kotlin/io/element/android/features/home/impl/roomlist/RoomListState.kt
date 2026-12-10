@@ -87,6 +87,8 @@ sealed interface RoomListContentState {
         val showAllActivity: Boolean,
         val archivedChats: ArchivedChatsSummary? = null,
         val isRefreshing: Boolean = false,
+        // Whether favourites are pinned on top of the list, and get a pin icon like in Telegram.
+        val showPinnedFavorites: Boolean = false,
     ) : RoomListContentState
 }
 

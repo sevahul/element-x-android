@@ -320,6 +320,7 @@ private fun RoomsViewList(
                         state.seenRoomInvites.contains(room.roomId),
                     showUnreadCount = state.showUnreadCount,
                     showAllActivity = state.showAllActivity,
+                    showPinned = state.showPinnedFavorites && room.isFavorite,
                     onClick = onRoomClick,
                     eventSink = eventSink,
                 )

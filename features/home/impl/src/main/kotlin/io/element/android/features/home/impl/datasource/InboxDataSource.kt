@@ -70,10 +70,11 @@ class InboxDataSource(
     /** The rooms of each bridged network, by network name. */
     private val bridgedRoomIdsFlow: Flow<Map<String, Set<RoomId>>> = client.spaceService.spaceFiltersFlow
         .map { filters ->
+            val descendantsBySpace = filters.associate { it.spaceRoom.roomId to it.descendants }
             filters
                 .mapNotNull { filter ->
                     val network = BRIDGE_SPACE_TOPIC.find(filter.spaceRoom.topic.orEmpty())?.groupValues?.get(1)
-                    network?.let { it to filter.descendants }
+                    network?.let { it to descendantsBySpace.allDescendants(filter.spaceRoom.roomId) }
                 }
                 // Several logins to the same network share one inbox.
                 .groupBy(keySelector = { it.first }, valueTransform = { it.second })
@@ -113,6 +114,21 @@ class InboxDataSource(
         .map { rooms -> rooms.maxOfOrNull { it.latestEventTimestamp ?: 0L }?.takeIf { it > 0 } }
         .flowOn(coroutineDispatchers.computation)
         .distinctUntilChanged()
+
+    /**
+     * The rooms in a space and in the spaces nested in it: the bridge puts the topics of a Telegram forum
+     * in a space of their own, inside the bridge's personal space.
+     */
+    private fun Map<RoomId, List<RoomId>>.allDescendants(spaceId: RoomId): Set<RoomId> {
+        val result = mutableSetOf<RoomId>()
+        val toVisit = ArrayDeque(listOf(spaceId))
+        while (toVisit.isNotEmpty()) {
+            get(toVisit.removeFirst())?.forEach { roomId ->
+                if (result.add(roomId)) toVisit.add(roomId)
+            }
+        }
+        return result
+    }
 
     private fun List<RoomSummary>.countUnread(isInInbox: (RoomId) -> Boolean): Int = count { room ->
         isInInbox(room.roomId) &&

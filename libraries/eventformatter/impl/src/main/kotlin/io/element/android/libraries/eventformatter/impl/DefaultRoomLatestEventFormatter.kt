@@ -28,6 +28,7 @@ import io.element.android.libraries.matrix.api.timeline.item.event.ImageMessageT
 import io.element.android.libraries.matrix.api.timeline.item.event.LegacyCallInviteContent
 import io.element.android.libraries.matrix.api.timeline.item.event.LiveLocationContent
 import io.element.android.libraries.matrix.api.timeline.item.event.LocationMessageType
+import io.element.android.libraries.matrix.api.timeline.item.event.MembershipChange
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageContent
 import io.element.android.libraries.matrix.api.timeline.item.event.MessageType
 import io.element.android.libraries.matrix.api.timeline.item.event.NoticeMessageType
@@ -102,6 +103,8 @@ class DefaultRoomLatestEventFormatter(
                 message.prefixIfNeeded(senderDisambiguatedDisplayName, isDmRoom, isOutgoing)
             }
             is RoomMembershipContent -> {
+                // Like Telegram, joining a chat isn't news: "You joined the room" would hide that the chat has no new message.
+                if (isOutgoing && content.change in OWN_JOIN_CHANGES) return null
                 roomMembershipContentFormatter.format(content, senderDisambiguatedDisplayName, isOutgoing)
             }
             is ProfileChangeContent -> {
@@ -194,3 +197,5 @@ class DefaultRoomLatestEventFormatter(
         )
     }
 }
+
+private val OWN_JOIN_CHANGES = setOf(MembershipChange.JOINED, MembershipChange.INVITATION_ACCEPTED)
