@@ -40,11 +40,14 @@ sealed interface Transcription {
 /** The transcriptions of the room's voice messages, for the timeline to show under them. */
 val LocalVoiceTranscriptions = staticCompositionLocalOf<StateFlow<Map<EventId, Transcription>>?> { null }
 
+// Served by the homeserver's stt_proxy Synapse module, which passes the audio to a Whisper service next to it.
+private const val TRANSCRIBE_PATH = "/_synapse/client/stt/transcribe"
+
 /**
- * Turns voice messages into text with the server's speech-to-text service, like Telegram's "Transcribe".
+ * Turns voice and video messages into text with the homeserver's speech-to-text service, like Telegram's "Transcribe".
  *
- * The service runs next to the homeserver, at `stt.<server name>`, and only accepts the server's users:
- * the audio, decrypted here when the room is encrypted, doesn't leave the server's own infrastructure.
+ * Only the server's users can use it: the audio, decrypted here when the room is encrypted, doesn't leave the
+ * server's own infrastructure.
  */
 @SingleIn(RoomScope::class)
 @Inject
@@ -64,12 +67,12 @@ class VoiceTranscriber(
         if (transcriptions.value[eventId] is Transcription.Loading || transcriptions.value[eventId] is Transcription.Done) return
         transcriptions.update { it + (eventId to Transcription.Loading) }
         val result = runCatching {
-            val accessToken = sessionStore.getSession(sessionId.value)?.accessToken ?: error("No session")
+            val session = sessionStore.getSession(sessionId.value) ?: error("No session")
             mediaLoader.downloadMediaFile(mediaSource, mimeType, filename).getOrThrow().use { mediaFile ->
                 withContext(dispatchers.io) {
                     val request = Request.Builder()
-                        .url("https://stt.${sessionId.value.substringAfter(':')}/transcribe")
-                        .header("Authorization", "Bearer $accessToken")
+                        .url(session.homeserverUrl.trimEnd('/') + TRANSCRIBE_PATH)
+                        .header("Authorization", "Bearer ${session.accessToken}")
                         .post(File(mediaFile.path()).asRequestBody(mimeType.toMediaTypeOrNull()))
                         .build()
                     httpClient.newCall(request).execute().use { response ->

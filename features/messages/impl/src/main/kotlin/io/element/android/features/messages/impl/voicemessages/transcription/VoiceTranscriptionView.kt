@@ -25,7 +25,11 @@ internal fun VoiceTranscriptionView(
 ) {
     val (text, color) = when (transcription) {
         Transcription.Loading -> stringResource(R.string.screen_room_timeline_transcribing) to ElementTheme.colors.textSecondary
-        is Transcription.Done -> transcription.text to ElementTheme.colors.textPrimary
+        is Transcription.Done -> if (transcription.text.isBlank()) {
+            stringResource(R.string.screen_room_timeline_transcription_empty) to ElementTheme.colors.textSecondary
+        } else {
+            transcription.text to ElementTheme.colors.textPrimary
+        }
         Transcription.Failed -> stringResource(R.string.screen_room_timeline_transcription_failed) to ElementTheme.colors.textCriticalPrimary
     }
     Text(

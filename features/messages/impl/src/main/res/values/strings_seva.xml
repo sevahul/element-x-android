@@ -7,4 +7,5 @@
     <string name="screen_room_video_message_hint">Tap to record</string>
     <string name="screen_room_video_message_switch_camera">Switch camera</string>
     <string name="screen_room_video_message_slide_to_cancel">‹ Slide to cancel</string>
+    <string name="screen_room_timeline_transcription_empty">No speech in this message</string>
 </resources>
