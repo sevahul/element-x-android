@@ -114,6 +114,9 @@ private fun Inbox.badgeStyle(): BadgeStyle = when (this) {
     is Inbox.Network -> when (name.lowercase()) {
         "telegram" -> BadgeStyle(color = Color(0xFF2AABEE), icon = PaperPlane)
         "whatsapp" -> BadgeStyle(color = Color(0xFF25D366), icon = CompoundIcons.VoiceCallSolid())
+        "instagram" -> BadgeStyle(color = Color(0xFFE1306C), icon = CompoundIcons.TakePhotoSolid())
+        "facebook messenger", "messenger" -> BadgeStyle(color = Color(0xFF0084FF), icon = CompoundIcons.ChatSolid())
+        "signal" -> BadgeStyle(color = Color(0xFF3A76F0), icon = CompoundIcons.ChatSolid())
         else -> BadgeStyle(color = ElementTheme.colors.iconAccentPrimary, icon = null, letter = name.take(1).uppercase())
     }
 }

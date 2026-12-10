@@ -110,7 +110,8 @@ private fun InboxTab(
 private fun Inbox.title(): String = when (this) {
     Inbox.All -> stringResource(R.string.screen_roomlist_inbox_all)
     Inbox.Matrix -> stringResource(R.string.screen_roomlist_inbox_matrix)
-    is Inbox.Network -> name
+    // The bridge calls Messenger "Facebook Messenger": too long for a tab.
+    is Inbox.Network -> name.removePrefix("Facebook ")
 }
 
 @PreviewsDayNight
