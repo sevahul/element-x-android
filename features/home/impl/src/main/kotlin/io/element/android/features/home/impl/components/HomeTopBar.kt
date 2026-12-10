@@ -58,6 +58,10 @@ import io.element.android.features.home.impl.R
 import io.element.android.features.home.impl.filters.RoomListFiltersState
 import io.element.android.features.home.impl.filters.RoomListFiltersView
 import io.element.android.features.home.impl.filters.aRoomListFiltersState
+import io.element.android.features.home.impl.inbox.Inbox
+import io.element.android.features.home.impl.inbox.InboxState
+import io.element.android.features.home.impl.inbox.InboxTabs
+import io.element.android.features.home.impl.roomlist.SyncStatus
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersEvent
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
 import io.element.android.features.home.impl.spacefilters.aSelectedSpaceFiltersState
@@ -110,6 +114,9 @@ fun HomeTopBar(
     filtersState: RoomListFiltersState,
     spaceFiltersState: SpaceFiltersState,
     modifier: Modifier = Modifier,
+    inboxState: InboxState? = null,
+    onSelectInbox: (Inbox) -> Unit = {},
+    syncStatus: SyncStatus? = null,
 ) {
     val contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
     Column(modifier) {
@@ -178,12 +185,27 @@ fun HomeTopBar(
         )
         if (displayFilters) {
             TopAppBarScrollBehaviorLayout(scrollBehavior = scrollBehavior) {
-                RoomListFiltersView(
-                    state = filtersState,
-                    modifier = Modifier
-                        .padding(bottom = 16.dp)
-                        .padding(contentPadding)
-                )
+                Column {
+                    if (syncStatus != null) {
+                        SyncStatusLine(
+                            status = syncStatus,
+                            modifier = Modifier.padding(contentPadding).padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
+                        )
+                    }
+                    if (inboxState != null) {
+                        InboxTabs(
+                            state = inboxState,
+                            onSelectInbox = onSelectInbox,
+                            modifier = Modifier.padding(contentPadding).padding(bottom = 8.dp),
+                        )
+                    }
+                    RoomListFiltersView(
+                        state = filtersState,
+                        modifier = Modifier
+                            .padding(bottom = 16.dp)
+                            .padding(contentPadding)
+                    )
+                }
             }
         }
     }

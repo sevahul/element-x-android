@@ -17,6 +17,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -27,6 +31,7 @@ import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.preferences.impl.R
 import io.element.android.features.preferences.impl.account.PreferencesAccountView
+import io.element.android.features.preferences.impl.user.ShareContactBottomSheet
 import io.element.android.features.preferences.impl.user.UserPreferences
 import io.element.android.features.preferences.impl.userstatus.UserStatusState
 import io.element.android.features.preferences.impl.userstatus.UserStatusView
@@ -100,6 +105,18 @@ fun PreferencesRootView(
                     },
                 matrixUser = state.myUser,
             )
+            var showShareContact by rememberSaveable { mutableStateOf(false) }
+            ListItem(
+                content = { Text(stringResource(id = R.string.screen_share_contact_title)) },
+                leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.QrCode())),
+                onClick = { showShareContact = true },
+            )
+            if (showShareContact) {
+                ShareContactBottomSheet(
+                    matrixUser = state.myUser,
+                    onDismiss = { showShareContact = false },
+                )
+            }
             if (state.userStatusState != null) {
                 UserStatusSection(
                     userStatusState = state.userStatusState,

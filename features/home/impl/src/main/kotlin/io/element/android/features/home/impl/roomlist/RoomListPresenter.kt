@@ -27,9 +27,13 @@ import dev.zacsweers.metro.Inject
 import im.vector.app.features.analytics.plan.Interaction
 import io.element.android.features.announcement.api.Announcement
 import io.element.android.features.announcement.api.AnnouncementService
+import io.element.android.features.home.impl.datasource.InboxDataSource
+import io.element.android.features.home.impl.datasource.Inboxes
 import io.element.android.features.home.impl.datasource.RoomListDataSource
 import io.element.android.features.home.impl.filters.RoomListFiltersState
 import io.element.android.features.home.impl.filters.into
+import io.element.android.features.home.impl.inbox.Inbox
+import io.element.android.features.home.impl.inbox.InboxState
 import io.element.android.features.home.impl.search.GlobalSearchState
 import io.element.android.features.home.impl.search.RoomListSearchEvent
 import io.element.android.features.home.impl.search.RoomListSearchState
@@ -45,6 +49,8 @@ import io.element.android.features.leaveroom.api.LeaveRoomState
 import io.element.android.features.preferences.impl.tasks.MarkRoomAsRead
 import io.element.android.libraries.architecture.AsyncData
 import io.element.android.libraries.architecture.Presenter
+import io.element.android.libraries.dateformatter.api.DateFormatter
+import io.element.android.libraries.dateformatter.api.DateFormatterMode
 import io.element.android.libraries.featureflag.api.FeatureFlagService
 import io.element.android.libraries.featureflag.api.FeatureFlags
 import io.element.android.libraries.featureflag.api.ShowAllActivityInRoomListFeature
@@ -54,13 +60,17 @@ import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.encryption.RecoveryState
 import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
+import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
+import io.element.android.libraries.matrix.api.sync.SyncService
+import io.element.android.libraries.matrix.api.sync.SyncState
 import io.element.android.libraries.matrix.ui.safety.rememberHideInvitesAvatar
 import io.element.android.libraries.push.api.battery.BatteryOptimizationState
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analytics.api.watchers.AnalyticsColdStartWatcher
 import io.element.android.services.analyticsproviders.api.trackers.captureInteraction
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.CoroutineScope
@@ -68,19 +78,25 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val ARCHIVED_NAMES_SHOWN = 5
+private val REFRESH_TIMEOUT = 15.seconds
 
 @Inject
 class RoomListPresenter(
     private val client: MatrixClient,
     private val leaveRoomPresenter: Presenter<LeaveRoomState>,
     private val roomListDataSource: RoomListDataSource,
+    private val inboxDataSource: InboxDataSource,
+    private val syncService: SyncService,
+    private val dateFormatter: DateFormatter,
     private val filtersPresenter: Presenter<RoomListFiltersState>,
     private val searchPresenter: Presenter<RoomListSearchState>,
     private val analyticsService: AnalyticsService,
@@ -110,10 +126,41 @@ class RoomListPresenter(
 
         LaunchedEffect(Unit) {
             roomListDataSource.launchIn(this)
-            roomListDataSource.startArchivedRooms()
         }
 
         var isShowingArchive by rememberSaveable { mutableStateOf(false) }
+        val inboxes by remember { inboxDataSource.inboxesFlow }.collectAsState(Inboxes.NONE)
+        var selectedInboxKey by rememberSaveable { mutableStateOf(Inbox.Chats.key) }
+        // Falls back to the default inbox when the selected one is gone, e.g. a bridge was removed.
+        val selectedInbox = Inbox.fromKey(selectedInboxKey).takeIf { it in inboxes.filters } ?: Inbox.Chats
+        val inboxFilter = inboxes.filters[selectedInbox]
+        LaunchedEffect(inboxFilter) {
+            roomListDataSource.updateArchivedRoomsFilter(inboxFilter)
+        }
+
+        val syncState by syncService.syncState.collectAsState()
+        val syncIndicator by client.roomListService.syncIndicator.collectAsState()
+        val lastMessageTimestamp by remember { inboxDataSource.lastMessageTimestampFlow }.collectAsState(null)
+        val syncStatus = SyncStatus(
+            kind = when {
+                syncState == SyncState.Offline -> SyncStatus.Kind.Offline
+                syncState == SyncState.Running && syncIndicator == RoomListService.SyncIndicator.Hide -> SyncStatus.Kind.UpToDate
+                else -> SyncStatus.Kind.Connecting
+            },
+            lastMessage = lastMessageTimestamp?.let { dateFormatter.format(it, DateFormatterMode.TimeOrDate, useRelative = true) },
+        )
+        var isRefreshing by remember { mutableStateOf(false) }
+        LaunchedEffect(isRefreshing) {
+            if (!isRefreshing) return@LaunchedEffect
+            // Restart the sync, which also gets it out of an error or a stuck request.
+            syncService.stopSync()
+            syncService.startSync()
+            withTimeoutOrNull(REFRESH_TIMEOUT) {
+                syncService.syncState.first { it == SyncState.Running }
+                client.roomListService.syncIndicator.first { it == RoomListService.SyncIndicator.Hide }
+            }
+            isRefreshing = false
+        }
         val archivedRooms by remember { roomListDataSource.archivedRoomsFlow }.collectAsState(emptyList())
 
         var securityBannerDismissed by rememberSaveable { mutableStateOf(false) }
@@ -181,6 +228,8 @@ class RoomListPresenter(
                 is RoomListEvent.ShowDeclineInviteMenu -> declineInviteMenu.value = RoomListState.DeclineInviteMenu.Shown(event.roomSummary)
                 RoomListEvent.HideDeclineInviteMenu -> declineInviteMenu.value = RoomListState.DeclineInviteMenu.Hidden
                 is RoomListEvent.ShowArchive -> isShowingArchive = event.show
+                is RoomListEvent.SelectInbox -> selectedInboxKey = event.inbox.key
+                RoomListEvent.Refresh -> isRefreshing = true
                 is RoomListEvent.SetRoomIsArchived -> coroutineScope.setRoomIsArchived(event.roomId, event.isArchived)
             }
         }
@@ -193,14 +242,16 @@ class RoomListPresenter(
             !filtersState.hasAnyFilterSelected &&
             spaceFiltersState.selectedFilter() == null
 
-        LaunchedEffect(filtersState.filterSelectionStates, spaceFiltersState.selectedFilter(), isShowingArchive, isPinFavoritesEnabled) {
+        LaunchedEffect(filtersState.filterSelectionStates, spaceFiltersState.selectedFilter(), isShowingArchive, isPinFavoritesEnabled, inboxFilter) {
             val allFilters = if (isShowingArchive) {
-                // Like in Telegram, the archive is a plain list of every archived chat.
-                RoomListFilter.LowPriority
+                // Like in Telegram, the archive is a plain list of every archived chat of the inbox.
+                RoomListFilter.All(listOfNotNull(inboxFilter) + RoomListFilter.LowPriority)
             } else {
                 val selectedFilters = filtersState.selectedFilters().map { filter -> filter.into() }
                 val selectedSpaceFilter = spaceFiltersState.selectedFilter().into()
-                RoomListFilter.All(selectedFilters + listOfNotNull(selectedSpaceFilter) + RoomListFilter.NonLowPriority)
+                RoomListFilter.All(
+                    selectedFilters + listOfNotNull(selectedSpaceFilter, inboxFilter) + RoomListFilter.NonLowPriority
+                )
             }
             roomListDataSource.updateFilter(allFilters, pinFavorites = isPlainChatList && isPinFavoritesEnabled)
         }
@@ -217,6 +268,7 @@ class RoomListPresenter(
             showUnreadCount,
             showAllActivity,
             archivedRooms = archivedRooms,
+            isRefreshing = isRefreshing,
             showArchivedChatsRow = isPlainChatList,
         )
 
@@ -233,6 +285,10 @@ class RoomListPresenter(
             hideInvitesAvatars = hideInvitesAvatar,
             canReportRoom = canReportRoom,
             isShowingArchive = isShowingArchive,
+            syncStatus = syncStatus,
+            inboxState = inboxes.summaries.takeIf { it.isNotEmpty() }?.let { summaries ->
+                InboxState(inboxes = summaries.toImmutableList(), selected = selectedInbox)
+            },
             // Same per-room count as the SDK's total unread notifications, so it can be subtracted from it.
             archivedNotificationCount = archivedRooms.sumOf { room ->
                 room.info.numUnreadNotifications.coerceAtLeast(if (room.info.isMarkedUnread) 1 else 0)
@@ -284,6 +340,7 @@ class RoomListPresenter(
         showUnreadCount: Boolean,
         showAllActivity: Boolean,
         archivedRooms: List<RoomSummary>,
+        isRefreshing: Boolean,
         showArchivedChatsRow: Boolean,
     ): RoomListContentState {
         val archivedChats = archivedRooms.takeIf { showArchivedChatsRow && it.isNotEmpty() }?.let { rooms ->
@@ -332,6 +389,7 @@ class RoomListPresenter(
                     showAllActivity = showAllActivity,
                     seenRoomInvites = seenRoomInvites.toImmutableSet(),
                     archivedChats = archivedChats,
+                    isRefreshing = isRefreshing,
                 )
             }
         }

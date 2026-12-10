@@ -122,8 +122,11 @@ class RoomListDataSource(
      */
     val archivedRoomsFlow: Flow<List<RoomSummary>> = archivedRoomList.summaries
 
-    suspend fun startArchivedRooms() {
-        archivedRoomList.updateFilter(RoomListFilter.LowPriority)
+    /**
+     * @param inboxFilter the filter of the selected inbox, null when it has every room.
+     */
+    suspend fun updateArchivedRoomsFilter(inboxFilter: RoomListFilter?) {
+        archivedRoomList.updateFilter(RoomListFilter.All(listOfNotNull(inboxFilter) + RoomListFilter.LowPriority))
     }
 
     fun launchIn(coroutineScope: CoroutineScope): Job = coroutineScope.launch {

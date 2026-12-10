@@ -10,6 +10,7 @@ package io.element.android.features.home.impl.roomlist
 
 import androidx.compose.runtime.Immutable
 import io.element.android.features.home.impl.filters.RoomListFiltersState
+import io.element.android.features.home.impl.inbox.InboxState
 import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.features.home.impl.search.GlobalSearchState
 import io.element.android.features.home.impl.search.RoomListSearchState
@@ -35,6 +36,8 @@ data class RoomListState(
     val hideInvitesAvatars: Boolean,
     val canReportRoom: Boolean,
     val isShowingArchive: Boolean = false,
+    val inboxState: InboxState? = null,
+    val syncStatus: SyncStatus? = null,
     /** Notifications in archived chats, which the Chats tab badge leaves out, like Telegram. */
     val archivedNotificationCount: Long = 0,
     val eventSink: (RoomListEvent) -> Unit,
@@ -83,7 +86,25 @@ sealed interface RoomListContentState {
         val seenRoomInvites: ImmutableSet<RoomId>,
         val showAllActivity: Boolean,
         val archivedChats: ArchivedChatsSummary? = null,
+        val isRefreshing: Boolean = false,
     ) : RoomListContentState
+}
+
+/**
+ * Whether the room list is up to date, displayed above it so it is always clear how fresh it is.
+ *
+ * @param lastMessage when the most recent message was received, already formatted.
+ */
+@Immutable
+data class SyncStatus(
+    val kind: Kind,
+    val lastMessage: String?,
+) {
+    enum class Kind {
+        UpToDate,
+        Connecting,
+        Offline,
+    }
 }
 
 /**

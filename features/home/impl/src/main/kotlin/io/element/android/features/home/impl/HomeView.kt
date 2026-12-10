@@ -238,6 +238,9 @@ private fun HomeScaffold(
                 filtersState = roomListState.filtersState,
                 spaceFiltersState = roomListState.spaceFiltersState,
                 canReportBug = state.canReportBug,
+                inboxState = roomListState.inboxState,
+                syncStatus = roomListState.syncStatus,
+                onSelectInbox = { inbox -> roomListState.eventSink(RoomListEvent.SelectInbox(inbox)) },
             )
         },
         floatingActionButton = {

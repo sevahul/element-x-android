@@ -29,6 +29,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -228,6 +230,7 @@ private fun RoomsView(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RoomsViewList(
     state: RoomListContentState.Rooms,
@@ -249,73 +252,80 @@ private fun RoomsViewList(
         val roomsRange = (visibleRange.first - 1).coerceAtLeast(0)..<visibleRange.last
         eventSink(RoomListEvent.UpdateVisibleRange(roomsRange))
     }
-    LazyColumn(
-        state = lazyListState,
+    // Pull down to refresh, like in Telegram: restarts the sync.
+    PullToRefreshBox(
+        isRefreshing = state.isRefreshing,
+        onRefresh = { eventSink(RoomListEvent.Refresh) },
         modifier = modifier,
-        contentPadding = contentPadding,
     ) {
-        // The banner slot is always the first item of the list, even when there is no banner to display,
-        // so that the rooms keep the same index when a banner is added or removed. Since the rooms do not
-        // have a key, this is required to keep the scroll position.
-        item {
-            RoomListBannerContainer(
-                banner = banner,
-                modifier = Modifier.heightIn(min = bannerSlotMinHeight),
-            ) { displayedBanner ->
-                RoomListBannerView(
-                    banner = displayedBanner,
-                    onActionClick = {
-                        when (displayedBanner) {
-                            RoomListBanner.SetUpRecovery -> onSetUpRecoveryClick()
-                            RoomListBanner.RecoveryKeyConfirmation -> onConfirmRecoveryKeyClick()
-                            RoomListBanner.FullScreenIntentPermission ->
-                                state.fullScreenIntentPermissionsState.eventSink(FullScreenIntentPermissionsEvent.OpenSettings)
-                            RoomListBanner.BatteryOptimization ->
-                                state.batteryOptimizationState.eventSink(BatteryOptimizationEvent.RequestDisableOptimizations)
-                            RoomListBanner.NewNotificationSound,
-                            RoomListBanner.SwipeAvatar -> Unit
-                        }
-                    },
-                    onDismissClick = {
-                        when (displayedBanner) {
-                            RoomListBanner.SetUpRecovery,
-                            RoomListBanner.RecoveryKeyConfirmation -> eventSink(RoomListEvent.DismissBanner)
-                            RoomListBanner.FullScreenIntentPermission ->
-                                state.fullScreenIntentPermissionsState.eventSink(FullScreenIntentPermissionsEvent.Dismiss)
-                            RoomListBanner.BatteryOptimization -> state.batteryOptimizationState.eventSink(BatteryOptimizationEvent.Dismiss)
-                            RoomListBanner.NewNotificationSound -> eventSink(RoomListEvent.DismissNewNotificationSoundBanner)
-                            RoomListBanner.SwipeAvatar -> eventSink(RoomListEvent.DismissSwipeAvatarBanner)
-                        }
-                    },
-                )
+        LazyColumn(
+            state = lazyListState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = contentPadding,
+        ) {
+            // The banner slot is always the first item of the list, even when there is no banner to display,
+            // so that the rooms keep the same index when a banner is added or removed. Since the rooms do not
+            // have a key, this is required to keep the scroll position.
+            item {
+                RoomListBannerContainer(
+                    banner = banner,
+                    modifier = Modifier.heightIn(min = bannerSlotMinHeight),
+                ) { displayedBanner ->
+                    RoomListBannerView(
+                        banner = displayedBanner,
+                        onActionClick = {
+                            when (displayedBanner) {
+                                RoomListBanner.SetUpRecovery -> onSetUpRecoveryClick()
+                                RoomListBanner.RecoveryKeyConfirmation -> onConfirmRecoveryKeyClick()
+                                RoomListBanner.FullScreenIntentPermission ->
+                                    state.fullScreenIntentPermissionsState.eventSink(FullScreenIntentPermissionsEvent.OpenSettings)
+                                RoomListBanner.BatteryOptimization ->
+                                    state.batteryOptimizationState.eventSink(BatteryOptimizationEvent.RequestDisableOptimizations)
+                                RoomListBanner.NewNotificationSound,
+                                RoomListBanner.SwipeAvatar -> Unit
+                            }
+                        },
+                        onDismissClick = {
+                            when (displayedBanner) {
+                                RoomListBanner.SetUpRecovery,
+                                RoomListBanner.RecoveryKeyConfirmation -> eventSink(RoomListEvent.DismissBanner)
+                                RoomListBanner.FullScreenIntentPermission ->
+                                    state.fullScreenIntentPermissionsState.eventSink(FullScreenIntentPermissionsEvent.Dismiss)
+                                RoomListBanner.BatteryOptimization -> state.batteryOptimizationState.eventSink(BatteryOptimizationEvent.Dismiss)
+                                RoomListBanner.NewNotificationSound -> eventSink(RoomListEvent.DismissNewNotificationSoundBanner)
+                                RoomListBanner.SwipeAvatar -> eventSink(RoomListEvent.DismissSwipeAvatarBanner)
+                            }
+                        },
+                    )
+                }
+                // Kept in the banner slot, so that the rooms keep the same index in the list.
+                state.archivedChats?.let { archivedChats ->
+                    ArchivedChatsRow(
+                        summary = archivedChats,
+                        onClick = { eventSink(RoomListEvent.ShowArchive(true)) },
+                    )
+                    HorizontalDivider()
+                }
             }
-            // Kept in the banner slot, so that the rooms keep the same index in the list.
-            state.archivedChats?.let { archivedChats ->
-                ArchivedChatsRow(
-                    summary = archivedChats,
-                    onClick = { eventSink(RoomListEvent.ShowArchive(true)) },
+            // Note: do not use a key for the LazyColumn, or the scroll will not behave as expected if a room
+            // is moved to the top of the list.
+            itemsIndexed(
+                items = state.summaries,
+                contentType = { _, room -> room.contentType() },
+            ) { index, room ->
+                RoomSummaryRow(
+                    room = room,
+                    hideInviteAvatars = hideInvitesAvatars,
+                    isInviteSeen = room.displayType == RoomSummaryDisplayType.INVITE &&
+                        state.seenRoomInvites.contains(room.roomId),
+                    showUnreadCount = state.showUnreadCount,
+                    showAllActivity = state.showAllActivity,
+                    onClick = onRoomClick,
+                    eventSink = eventSink,
                 )
-                HorizontalDivider()
-            }
-        }
-        // Note: do not use a key for the LazyColumn, or the scroll will not behave as expected if a room
-        // is moved to the top of the list.
-        itemsIndexed(
-            items = state.summaries,
-            contentType = { _, room -> room.contentType() },
-        ) { index, room ->
-            RoomSummaryRow(
-                room = room,
-                hideInviteAvatars = hideInvitesAvatars,
-                isInviteSeen = room.displayType == RoomSummaryDisplayType.INVITE &&
-                    state.seenRoomInvites.contains(room.roomId),
-                showUnreadCount = state.showUnreadCount,
-                showAllActivity = state.showAllActivity,
-                onClick = onRoomClick,
-                eventSink = eventSink,
-            )
-            if (index != state.summaries.lastIndex) {
-                HorizontalDivider()
+                if (index != state.summaries.lastIndex) {
+                    HorizontalDivider()
+                }
             }
         }
     }

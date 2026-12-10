@@ -8,6 +8,7 @@
 
 package io.element.android.features.home.impl.roomlist
 
+import io.element.android.features.home.impl.inbox.Inbox
 import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.libraries.matrix.api.core.RoomId
 
@@ -25,6 +26,8 @@ sealed interface RoomListEvent {
     data class ShowDeclineInviteMenu(val roomSummary: RoomListRoomSummary) : RoomListEvent
     data object HideDeclineInviteMenu : RoomListEvent
     data class ShowArchive(val show: Boolean) : RoomListEvent
+    data class SelectInbox(val inbox: Inbox) : RoomListEvent
+    data object Refresh : RoomListEvent
 
     sealed interface ContextMenuEvent : RoomListEvent
     data object HideContextMenu : ContextMenuEvent

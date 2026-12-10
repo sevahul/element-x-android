@@ -1,0 +1,122 @@
+/*
+ * Copyright (c) 2026 Vsevolod Hulchuk.
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
+ * Please see LICENSE files in the repository root for full details.
+ */
+
+package io.element.android.features.home.impl.datasource
+
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import io.element.android.features.home.impl.inbox.Inbox
+import io.element.android.features.home.impl.inbox.InboxSummary
+import io.element.android.libraries.core.coroutine.CoroutineDispatchers
+import io.element.android.libraries.di.SessionScope
+import io.element.android.libraries.di.annotations.SessionCoroutineScope
+import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.matrix.api.core.RoomId
+import io.element.android.libraries.matrix.api.roomlist.RoomList
+import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
+import io.element.android.libraries.matrix.api.roomlist.RoomListService
+import io.element.android.libraries.matrix.api.roomlist.RoomSummary
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+
+// Large enough to hold every room, to know which inbox each one belongs to.
+private const val ALL_ROOMS_PAGE_SIZE = 10_000
+
+// The topic of the personal space each mautrix bridge creates for its user, e.g. "Your Telegram bridged chats - name".
+private val BRIDGE_SPACE_TOPIC = Regex("^Your (.+) bridged chats")
+
+/**
+ * The inboxes and the rooms in each of them.
+ *
+ * @param summaries the inboxes to display, empty when no bridge is set up.
+ * @param filters the room list filter of each inbox in [summaries], null for one matching every room.
+ */
+data class Inboxes(
+    val summaries: List<InboxSummary>,
+    val filters: Map<Inbox, RoomListFilter?>,
+) {
+    companion object {
+        val NONE = Inboxes(emptyList(), emptyMap())
+    }
+}
+
+/**
+ * Splits the rooms by messenger. A bridged room is found from the bridge's personal space, which every mautrix
+ * bridge (Telegram, WhatsApp, Signal, Messenger...) fills with the rooms it bridges for the user.
+ */
+@Inject
+@SingleIn(SessionScope::class)
+class InboxDataSource(
+    roomListService: RoomListService,
+    client: MatrixClient,
+    coroutineDispatchers: CoroutineDispatchers,
+    @SessionCoroutineScope
+    sessionCoroutineScope: CoroutineScope,
+) {
+    private val allRoomList = roomListService.createRoomList(
+        pageSize = ALL_ROOMS_PAGE_SIZE,
+        source = RoomList.Source.All,
+        coroutineScope = sessionCoroutineScope,
+    )
+
+    /** The rooms of each bridged network, by network name. */
+    private val bridgedRoomIdsFlow: Flow<Map<String, Set<RoomId>>> = client.spaceService.spaceFiltersFlow
+        .map { filters ->
+            filters
+                .mapNotNull { filter ->
+                    val network = BRIDGE_SPACE_TOPIC.find(filter.spaceRoom.topic.orEmpty())?.groupValues?.get(1)
+                    network?.let { it to filter.descendants }
+                }
+                // Several logins to the same network share one inbox.
+                .groupBy(keySelector = { it.first }, valueTransform = { it.second })
+                .mapValues { (_, roomIds) -> roomIds.flatten().toSet() }
+        }
+        .distinctUntilChanged()
+
+    val inboxesFlow: Flow<Inboxes> = combine(bridgedRoomIdsFlow, allRoomList.summaries) { bridgedRoomIds, rooms ->
+        if (bridgedRoomIds.isEmpty()) return@combine Inboxes.NONE
+        val allBridgedRoomIds = bridgedRoomIds.values.flatten().toSet()
+        val chatRooms = rooms.filterNot { it.info.isSpace }
+        val networks = bridgedRoomIds.keys.sorted()
+        Inboxes(
+            summaries = buildList {
+                add(InboxSummary(Inbox.Chats, chatRooms.countUnread { it !in allBridgedRoomIds }))
+                networks.forEach { network ->
+                    val roomIds = bridgedRoomIds.getValue(network)
+                    add(InboxSummary(Inbox.Network(network), chatRooms.countUnread { it in roomIds }))
+                }
+                add(InboxSummary(Inbox.All, chatRooms.countUnread { true }))
+            },
+            filters = buildMap {
+                // Sorted, so the filter only changes when the rooms in the inbox change.
+                put(Inbox.Chats, RoomListFilter.Identifiers(chatRooms.map { it.roomId }.filterNot { it in allBridgedRoomIds }.sortedBy { it.value }))
+                networks.forEach { network ->
+                    put(Inbox.Network(network), RoomListFilter.Identifiers(bridgedRoomIds.getValue(network).sortedBy { it.value }))
+                }
+                put(Inbox.All, null)
+            },
+        )
+    }
+        .flowOn(coroutineDispatchers.computation)
+        .distinctUntilChanged()
+
+    /** When the most recent message of any room was sent. */
+    val lastMessageTimestampFlow: Flow<Long?> = allRoomList.summaries
+        .map { rooms -> rooms.maxOfOrNull { it.latestEventTimestamp ?: 0L }?.takeIf { it > 0 } }
+        .flowOn(coroutineDispatchers.computation)
+        .distinctUntilChanged()
+
+    private fun List<RoomSummary>.countUnread(isInInbox: (RoomId) -> Boolean): Int = count { room ->
+        isInInbox(room.roomId) &&
+            !room.info.isLowPriority &&
+            (room.info.numUnreadNotifications > 0 || room.info.isMarkedUnread)
+    }
+}
