@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.messages.impl.timeline.LocalTimelineEventRendererConfig
 import io.element.android.features.messages.impl.timeline.TimelineEvent
+import io.element.android.features.messages.impl.timeline.components.event.autoplay.AutoplayVideoState
 import io.element.android.features.messages.impl.timeline.di.LocalTimelineItemPresenterFactories
 import io.element.android.features.messages.impl.timeline.di.rememberPresenter
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemAttachmentsContent
@@ -183,6 +184,12 @@ fun TimelineItemEventContentView(
                     )
                 }
                 is TimelineItemVideoContent -> {
+                    // GIFs and video messages play in the timeline, so they're downloaded as soon as they're shown.
+                    val autoplayState = if (content.isGif || content.isRound) {
+                        presenterFactories.rememberPresenter<TimelineItemVideoContent, AutoplayVideoState>(content).present()
+                    } else {
+                        null
+                    }
                     TimelineItemVideoView(
                         content = content,
                         hideMediaContent = hideMediaContent,
@@ -190,6 +197,7 @@ fun TimelineItemEventContentView(
                         onLongClick = onLongClick,
                         onShowContentClick = onShowContentClick,
                         contentValidationState = contentValidationState,
+                        autoplayState = autoplayState,
                     )
                 }
                 is TimelineItemGalleryContent -> TimelineItemGalleryView(

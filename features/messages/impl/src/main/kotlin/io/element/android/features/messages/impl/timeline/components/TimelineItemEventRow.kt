@@ -611,7 +611,9 @@ private fun TimelineItemEventRowContent(
             interactionSource = interactionSource,
             onClick = onContentClick,
             onLongClick = onLongClick,
-            customBackgroundColor = dangerousContentBubbleColor,
+            // Video messages are a circle without a bubble, like in Telegram.
+            customBackgroundColor = dangerousContentBubbleColor
+                ?: Color.Transparent.takeIf { (event.content as? TimelineItemVideoContent)?.isRound == true },
             borderColor = borderColor,
         ) {
             MessageEventBubbleContent(

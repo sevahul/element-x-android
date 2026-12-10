@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -36,7 +37,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.features.messages.impl.timeline.components.event.autoplay.AutoplayVideoPlayer
+import io.element.android.features.messages.impl.timeline.components.event.autoplay.AutoplayVideoState
+import io.element.android.features.messages.impl.timeline.components.event.autoplay.TimelineItemRoundVideoView
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVideoContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVideoContentPreviewParam
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemVideoContent
@@ -48,6 +53,7 @@ import io.element.android.libraries.designsystem.modifiers.onKeyboardContextMenu
 import io.element.android.libraries.designsystem.modifiers.roundedBackground
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
+import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.matrix.ui.media.contentvalidation.ContentValidationState
 import io.element.android.libraries.matrix.ui.media.contentvalidation.NoopContentValidationState
 import io.element.android.libraries.matrix.ui.media.contentvalidation.collectOverallState
@@ -66,7 +72,17 @@ fun TimelineItemVideoView(
     onShowContentClick: () -> Unit,
     contentValidationState: ContentValidationState,
     modifier: Modifier = Modifier,
+    autoplayState: AutoplayVideoState? = null,
 ) {
+    if (content.isRound && autoplayState != null && !hideMediaContent) {
+        TimelineItemRoundVideoView(
+            content = content,
+            state = autoplayState,
+            onLongClick = onLongClick,
+            modifier = modifier,
+        )
+        return
+    }
     val isTalkbackActive = isTalkbackActive()
     val a11yLabel = stringResource(CommonStrings.common_video)
     val description = content.caption?.let { "$a11yLabel: $it" } ?: a11yLabel
@@ -132,7 +148,28 @@ fun TimelineItemVideoView(
                     },
                 )
 
-                if (!isContentBeingValidated) {
+                val gifPath = autoplayState?.localPath?.takeIf { content.isGif }
+                if (gifPath != null) {
+                    // Like in Telegram, GIFs play muted and in a loop, without a play button.
+                    AutoplayVideoPlayer(
+                        path = gifPath,
+                        withSound = false,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                if (content.isGif) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
+                        Text(
+                            text = "GIF",
+                            style = ElementTheme.typography.fontBodyXsMedium,
+                            color = Color.White,
+                            modifier = Modifier
+                                .padding(8.dp)
+                                .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 6.dp, vertical = 1.dp),
+                        )
+                    }
+                } else if (!isContentBeingValidated) {
                     Box(
                         modifier = Modifier.roundedBackground(),
                         contentAlignment = Alignment.Center,

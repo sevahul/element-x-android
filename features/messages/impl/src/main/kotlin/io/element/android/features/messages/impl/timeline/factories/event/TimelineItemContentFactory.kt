@@ -65,6 +65,7 @@ class TimelineItemContentFactory(
             isEditable = eventTimelineItem.isEditable,
             sender = eventTimelineItem.sender,
             senderProfile = eventTimelineItem.senderProfile,
+            originalJson = { eventTimelineItem.timelineItemDebugInfoProvider().originalJson },
         )
     }
 
@@ -74,6 +75,7 @@ class TimelineItemContentFactory(
         isEditable: Boolean,
         sender: UserId,
         senderProfile: ProfileDetails,
+        originalJson: () -> String? = { null },
     ): TimelineItemEventContent {
         val isOutgoing = sessionId == sender
         return when (itemContent) {
@@ -85,6 +87,7 @@ class TimelineItemContentFactory(
                     senderProfile = senderProfile,
                     content = itemContent,
                     eventId = eventId,
+                    originalJson = originalJson,
                 )
             }
             is ProfileChangeContent -> {

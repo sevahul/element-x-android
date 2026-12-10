@@ -32,6 +32,10 @@ data class TimelineItemVideoContent(
     override val mimeType: String,
     override val formattedFileSize: String,
     override val fileExtension: String,
+    // A GIF, which plays muted and in a loop in the timeline, like in Telegram.
+    val isGif: Boolean = false,
+    // A Telegram video message ("circle"), which plays in a circle in the timeline.
+    val isRound: Boolean = false,
 ) : TimelineItemEventContentWithAttachment {
     override val type: String = "TimelineItemImageContent"
 

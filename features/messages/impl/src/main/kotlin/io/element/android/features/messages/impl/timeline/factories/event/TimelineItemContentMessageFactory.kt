@@ -63,6 +63,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import org.jsoup.nodes.Document
 import kotlin.time.Duration
+import org.json.JSONObject
 
 private const val MIN_IMAGE_SIZE = 1L
 private const val MAX_IMAGE_SIZE = 10_000L
@@ -84,6 +85,7 @@ class TimelineItemContentMessageFactory(
         senderId: UserId,
         senderProfile: ProfileDetails,
         eventId: EventId?,
+        originalJson: () -> String? = { null },
     ): TimelineItemEventContent {
         return when (val messageType = content.type) {
             is EmoteMessageType -> {
@@ -194,6 +196,7 @@ class TimelineItemContentMessageFactory(
                 val formattedCaption = dom?.let(::parseHtml)
                     ?: messageType.caption?.withLinks()
                 val aspectRatio = aspectRatioOf(messageType.info?.width, messageType.info?.height)
+                val flags = videoFlags(originalJson)
                 TimelineItemVideoContent(
                     filename = messageType.filename,
                     fileSize = messageType.info?.size ?: 0,
@@ -214,6 +217,8 @@ class TimelineItemContentMessageFactory(
                     aspectRatio = aspectRatio,
                     formattedFileSize = fileSizeFormatter.format(messageType.info?.size ?: 0),
                     fileExtension = fileExtensionExtractor.extractFromName(messageType.filename),
+                    isGif = flags.isGif,
+                    isRound = flags.isRound,
                 )
             }
             is AudioMessageType -> {
@@ -485,6 +490,20 @@ class TimelineItemContentMessageFactory(
             .let { textPillificator.pillify(it) }
             .safeLinkify()
     }
+
+    /**
+     * Reads the video flags the SDK doesn't expose from the event's `info`: GIFs (`fi.mau.gif`, set by the
+     * mautrix bridges) and Telegram video messages (`fi.mau.telegram.round_message`).
+     */
+    private fun videoFlags(originalJson: () -> String?): VideoFlags = runCatching {
+        val info = originalJson()?.let(::JSONObject)?.optJSONObject("content")?.optJSONObject("info")
+        VideoFlags(
+            isGif = info?.optBoolean("fi.mau.gif") == true || info?.optBoolean("fi.mau.loop") == true,
+            isRound = info?.optBoolean(ROUND_VIDEO_KEY) == true,
+        )
+    }.getOrDefault(VideoFlags())
+
+    private data class VideoFlags(val isGif: Boolean = false, val isRound: Boolean = false)
 }
 
 @Suppress("USELESS_ELVIS")
@@ -493,3 +512,6 @@ private fun String.withLinks(): CharSequence? {
     val spannable = safeLinkify().toSpannable() ?: return null
     return spannable.takeIf { spannable.getSpans<URLSpan>(0, length).isNotEmpty() }
 }
+
+/** The `info` key that marks a video as a video message ("circle"), shared with mautrix-telegram. */
+const val ROUND_VIDEO_KEY = "fi.mau.telegram.round_message"
