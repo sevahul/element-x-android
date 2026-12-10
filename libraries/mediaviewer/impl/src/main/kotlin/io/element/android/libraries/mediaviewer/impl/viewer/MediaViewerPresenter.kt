@@ -143,6 +143,21 @@ class MediaViewerPresenter(
         }
         localMediaActions.Configure()
 
+        // Once the media being looked at is there, preload the ones either side of it, one at a time,
+        // so swiping shows them right away without slowing down the current one.
+        val currentPage = data.value.getOrNull(currentIndex.intValue) as? MediaViewerPageData.MediaViewerData
+        val isCurrentPageLoaded = currentPage?.downloadedMedia?.value?.isSuccess() == true
+        LaunchedEffect(currentIndex.intValue, data.value, isCurrentPageLoaded) {
+            if (!isCurrentPageLoaded) return@LaunchedEffect
+            val neighbours = listOf(currentIndex.intValue + 1, currentIndex.intValue - 1)
+                .mapNotNull { data.value.getOrNull(it) as? MediaViewerPageData.MediaViewerData }
+                .filter { it.canPreload() }
+            // Not in this effect's scope: cancelling a download midway would leave it marked as loading.
+            coroutineScope.launch {
+                neighbours.forEach { dataSource.loadMedia(it) }
+            }
+        }
+
         fun handleEvent(event: MediaViewerEvent) {
             when (event) {
                 is MediaViewerEvent.LoadMedia -> {
@@ -306,6 +321,12 @@ class MediaViewerPresenter(
         dataSource.loadMedia(data)
     }
 
+    private fun MediaViewerPageData.MediaViewerData.canPreload(): Boolean {
+        val fileSize = mediaInfo.fileSize
+        return (fileSize == null || fileSize <= MAX_PRELOAD_FILE_SIZE) &&
+            validationState.getCurrentOverallState().isValid()
+    }
+
     private fun CoroutineScope.saveOnDisk(localMedia: AsyncData<LocalMedia>) = launch {
         if (localMedia is AsyncData.Success) {
             localMediaActions.saveOnDisk(localMedia.data)
@@ -371,3 +392,6 @@ private fun MediaViewerEntryPoint.Params.mediaSource() = when (this) {
     is MediaViewerEntryPoint.Params.EventGallery -> null
     is MediaViewerEntryPoint.Params.RoomMedia -> mediaSource
 }
+
+// Larger files, mostly long videos, are only downloaded when opened.
+private const val MAX_PRELOAD_FILE_SIZE = 25L * 1024 * 1024
