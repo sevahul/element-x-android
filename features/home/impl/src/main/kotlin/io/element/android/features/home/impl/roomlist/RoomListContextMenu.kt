@@ -133,10 +133,12 @@ private fun RoomListModalBottomSheetContent(
                 ),
             )
         }
+        // A favourite is pinned to the top of the chat list, like in Telegram: on the server, so it works for bridged
+        // chats too, whether or not their network gets the pin.
         val (textResId, icon) = if (contextMenu.isFavorite) {
-            CommonStrings.common_favourited to CompoundIcons.FavouriteSolid()
+            R.string.screen_roomlist_pinned to CompoundIcons.PinSolid()
         } else {
-            CommonStrings.common_favourite to CompoundIcons.Favourite()
+            R.string.screen_roomlist_pin to CompoundIcons.Pin()
         }
         ListItem(
             content = {

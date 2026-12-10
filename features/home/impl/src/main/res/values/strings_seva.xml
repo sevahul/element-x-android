@@ -13,4 +13,6 @@
     <string name="screen_roomlist_update_app">Update app</string>
     <string name="screen_roomlist_whats_new">What\'s new</string>
     <string name="screen_roomlist_whats_new_ok">Got it</string>
+    <string name="screen_roomlist_pin">Pin</string>
+    <string name="screen_roomlist_pinned">Pinned</string>
 </resources>
