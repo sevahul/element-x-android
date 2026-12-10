@@ -9,10 +9,12 @@
 package io.element.android.features.messages.impl.timeline.components.event
 
 import android.text.SpannedString
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
@@ -194,15 +196,29 @@ fun TimelineItemEventContentView(
                     } else {
                         null
                     }
-                    TimelineItemVideoView(
-                        content = content,
-                        hideMediaContent = hideMediaContent,
-                        onContentClick = onContentClick,
-                        onLongClick = onLongClick,
-                        onShowContentClick = onShowContentClick,
-                        contentValidationState = contentValidationState,
-                        autoplayState = autoplayState,
-                    )
+                    val transcriptions = LocalVoiceTranscriptions.current?.collectAsState()
+                    val transcription = eventId?.let { transcriptions?.value?.get(it) }
+                    Column {
+                        TimelineItemVideoView(
+                            content = content,
+                            hideMediaContent = hideMediaContent,
+                            onContentClick = onContentClick,
+                            onLongClick = onLongClick,
+                            onShowContentClick = onShowContentClick,
+                            contentValidationState = contentValidationState,
+                            autoplayState = autoplayState,
+                        )
+                        if (transcription != null) {
+                            // A video message has no bubble: its text gets one, with room below for the timestamp.
+                            VoiceTranscriptionView(
+                                transcription = transcription,
+                                modifier = Modifier
+                                    .padding(top = 6.dp, bottom = 28.dp)
+                                    .background(ElementTheme.colors.bgSubtleSecondary, RoundedCornerShape(12.dp))
+                                    .padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                            )
+                        }
+                    }
                 }
                 is TimelineItemGalleryContent -> TimelineItemGalleryView(
                     eventId = eventId,

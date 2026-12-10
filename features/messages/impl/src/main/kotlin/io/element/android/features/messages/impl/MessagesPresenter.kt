@@ -61,6 +61,7 @@ import io.element.android.features.messages.impl.timeline.model.event.TimelineIt
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemStateContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemTextBasedContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemUnknownContent
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVideoContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVoiceContent
 import io.element.android.features.messages.impl.timeline.model.event.captionOrNull
 import io.element.android.features.messages.impl.timeline.model.event.htmlCaptionOrNull
@@ -453,9 +454,13 @@ class MessagesPresenter(
             TimelineItemAction.Pin -> handlePinAction(targetEvent)
             TimelineItemAction.Unpin -> handleUnpinAction(targetEvent)
             TimelineItemAction.Transcribe -> {
-                val content = targetEvent.content as? TimelineItemVoiceContent ?: return@launch
                 val eventId = targetEvent.eventId ?: return@launch
-                voiceTranscriber.transcribe(eventId, content.mediaSource, content.mimeType, content.filename)
+                when (val content = targetEvent.content) {
+                    is TimelineItemVoiceContent -> voiceTranscriber.transcribe(eventId, content.mediaSource, content.mimeType, content.filename)
+                    // Video messages: the service transcribes the video's sound.
+                    is TimelineItemVideoContent -> voiceTranscriber.transcribe(eventId, content.mediaSource, content.mimeType, content.filename)
+                    else -> Unit
+                }
             }
             TimelineItemAction.ViewInTimeline -> Unit
             TimelineItemAction.RetrySending -> handleRetrySending(targetEvent)

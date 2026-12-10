@@ -40,6 +40,7 @@ import io.element.android.features.messages.impl.timeline.model.event.TimelineIt
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemStateContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemTextBasedContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemUnknownContent
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVideoContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVoiceContent
 import io.element.android.features.messages.impl.timeline.model.event.canBeCopied
 import io.element.android.features.messages.impl.timeline.model.event.canBeForwarded
@@ -234,7 +235,8 @@ class DefaultActionListPresenter(
                     add(TimelineItemAction.Pin)
                 }
             }
-            if (timelineItem.isRemote && timelineItem.content is TimelineItemVoiceContent) {
+            val isVideoMessage = (timelineItem.content as? TimelineItemVideoContent)?.isRound == true
+            if (timelineItem.isRemote && (timelineItem.content is TimelineItemVoiceContent || isVideoMessage)) {
                 add(TimelineItemAction.Transcribe)
             }
             if (timelineItem.content.canBeCopied()) {
