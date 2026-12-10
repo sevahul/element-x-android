@@ -296,6 +296,7 @@ fun TextComposer(
                                     if (isVideoNoteMode) {
                                         onVideoNoteEvent(VideoNoteEvent.Start)
                                     } else {
+                                        onVideoNoteEvent(VideoNoteEvent.VoiceHold(isHolding = true))
                                         onVoiceRecorderEvent(VoiceMessageRecorderEvent.Start)
                                     }
                                 },
@@ -303,7 +304,18 @@ fun TextComposer(
                                     if (isVideoNoteMode) {
                                         onVideoNoteEvent(VideoNoteEvent.Stop(cancel))
                                     } else {
+                                        onVideoNoteEvent(VideoNoteEvent.VoiceHold(isHolding = false))
                                         onVoiceRecorderEvent(if (cancel) VoiceMessageRecorderEvent.Cancel else VoiceMessageRecorderEvent.StopAndSend)
+                                    }
+                                },
+                                onDrag = { x, y -> onVideoNoteEvent(VideoNoteEvent.Drag(x, y)) },
+                                onLock = {
+                                    performHapticFeedback()
+                                    if (isVideoNoteMode) {
+                                        onVideoNoteEvent(VideoNoteEvent.Lock)
+                                    } else {
+                                        // The voice message goes on recording, with the composer's stop button.
+                                        onVideoNoteEvent(VideoNoteEvent.VoiceHold(isHolding = false))
                                     }
                                 },
                             ),
@@ -502,17 +514,23 @@ private data class EndButtonParams(
     val holdToRecord: HoldToRecord? = null,
 )
 
-/** The record button's gestures, like Telegram's: a tap switches voice/video, holding records, sliding left cancels. */
+/**
+ * The record button's gestures, like Telegram's: a tap switches voice/video, holding records, sliding left cancels
+ * as soon as the finger is far enough, and sliding up locks the recording when [onLock] is set.
+ */
 private class HoldToRecord(
     val onTap: () -> Unit,
     val onHoldStart: () -> Unit,
     val onHoldEnd: (cancel: Boolean) -> Unit,
+    val onDrag: (x: Float, y: Float) -> Unit = { _, _ -> },
+    val onLock: (() -> Unit)? = null,
 )
 
 @Composable
 private fun Modifier.holdToRecord(handler: HoldToRecord?): Modifier {
     val currentHandler by rememberUpdatedState(handler)
-    val cancelDistance = with(LocalDensity.current) { 80.dp.toPx() }
+    val cancelDistance = with(LocalDensity.current) { 120.dp.toPx() }
+    val lockDistance = with(LocalDensity.current) { 100.dp.toPx() }
     return pointerInput(Unit) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -533,14 +551,30 @@ private fun Modifier.holdToRecord(handler: HoldToRecord?): Modifier {
                 return@awaitEachGesture
             }
             gestureHandler.onHoldStart()
-            var lastX = down.position.x
+            // Cancelling or locking ends the gesture's part: the rest of it, until the finger is lifted, is ignored.
+            var isDone = false
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
                 event.changes.forEach { it.consume() }
-                event.changes.firstOrNull()?.let { lastX = it.position.x }
+                val change = event.changes.firstOrNull()
+                if (!isDone && change != null) {
+                    val x = (change.position.x - down.position.x).coerceAtMost(0f)
+                    val y = (change.position.y - down.position.y).coerceAtMost(0f)
+                    when {
+                        x < -cancelDistance -> {
+                            isDone = true
+                            gestureHandler.onHoldEnd(true)
+                        }
+                        gestureHandler.onLock != null && y < -lockDistance -> {
+                            isDone = true
+                            gestureHandler.onLock.invoke()
+                        }
+                        else -> gestureHandler.onDrag(x, y)
+                    }
+                }
                 if (event.changes.none { it.pressed }) break
             }
-            gestureHandler.onHoldEnd(lastX - down.position.x < -cancelDistance)
+            if (!isDone) gestureHandler.onHoldEnd(false)
         }
     }
 }

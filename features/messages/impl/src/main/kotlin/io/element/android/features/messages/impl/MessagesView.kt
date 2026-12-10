@@ -8,6 +8,9 @@
 
 package io.element.android.features.messages.impl
 
+import io.element.android.libraries.textcomposer.model.VoiceMessageState
+import io.element.android.features.messages.impl.roundvideo.RecorderPopup
+import io.element.android.features.messages.impl.roundvideo.HoldRecordingBar
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -612,9 +615,33 @@ private fun MessagesViewContent(
             enableTextFormatting = state.enableTextFormatting,
         )
 
+        val voiceMessageState = state.voiceMessageComposerState.voiceMessageState
+        if (state.composerState.isVoiceHold && voiceMessageState is VoiceMessageState.Recording) {
+            // Recording a voice message while holding the button: Telegram's recording bar, like for a video message.
+            RecorderPopup(onDismiss = {}) { bottomInset ->
+                Box(modifier = Modifier.fillMaxSize()) {
+                    HoldRecordingBar(
+                        isLocked = false,
+                        elapsedMs = voiceMessageState.duration.inWholeMilliseconds,
+                        dragX = state.composerState.videoNoteDragX,
+                        dragY = state.composerState.videoNoteDragY,
+                        buttonIcon = CompoundIcons.MicOnSolid(),
+                        onCancel = {},
+                        onSend = {},
+                        switchCamera = null,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = bottomInset),
+                    )
+                }
+            }
+        }
+
         if (state.composerState.showVideoMessageRecorder) {
             RoundVideoRecorder(
                 hold = state.composerState.videoNoteHold,
+                dragX = state.composerState.videoNoteDragX,
+                dragY = state.composerState.videoNoteDragY,
                 onRecorded = { file -> state.composerState.eventSink(MessageComposerEvent.SendVideoMessage(file)) },
                 onDismiss = { state.composerState.eventSink(MessageComposerEvent.DismissVideoMessageRecorder) },
             )

@@ -35,6 +35,11 @@ data class MessageComposerState(
     val showVideoMessageRecorder: Boolean = false,
     // Set while the recorder was opened by holding the record button: it records until the button is released.
     val videoNoteHold: VideoNoteHold? = null,
+    // How far the finger holding the record button moved, in pixels, to move the recorder's controls with it.
+    val videoNoteDragX: Float = 0f,
+    val videoNoteDragY: Float = 0f,
+    // A voice message is being recorded while the record button is held.
+    val isVoiceHold: Boolean = false,
 )
 
 sealed interface ComposerEmojiPickerState {
@@ -46,6 +51,8 @@ sealed interface ComposerEmojiPickerState {
 /** Where a video message recorded by holding the record button stands, like in Telegram. */
 enum class VideoNoteHold {
     Holding,
+    // The finger slid up to the lock: recording goes on without holding the button.
+    Locked,
     ReleasedToSend,
     ReleasedToCancel,
 }

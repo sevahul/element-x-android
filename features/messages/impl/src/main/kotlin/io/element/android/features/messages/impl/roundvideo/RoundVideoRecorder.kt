@@ -7,6 +7,30 @@
 
 package io.element.android.features.messages.impl.roundvideo
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.WindowInsets
+import kotlin.math.roundToInt
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
@@ -60,8 +84,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.element.android.compound.theme.ElementTheme
@@ -81,10 +103,12 @@ import timber.log.Timber
 private const val MAX_DURATION_MS = 60_000L
 
 /**
- * Records a video message ("circle") with the front camera, like Telegram: either while the composer's record
- * button is held ([hold]), or, from the attachment menu, with a tap to start and a tap to stop and send.
+ * Records a video message ("circle"), like Telegram: either while the composer's record button is held ([hold]), with
+ * the recording bar in place of the composer, where sliding left cancels and sliding up locks, or, from the
+ * attachment menu, with a tap to start and a tap to stop and send.
  *
  * @param hold the state of the record button when the recorder was opened by holding it, null otherwise.
+ * @param dragX how far the finger holding the button slid, in pixels, to move the controls with it.
  * @param onRecorded called with the recorded file, still in its original size: [RoundVideoProcessor] crops it.
  */
 @Composable
@@ -92,6 +116,8 @@ internal fun RoundVideoRecorder(
     hold: VideoNoteHold?,
     onRecorded: (File) -> Unit,
     onDismiss: () -> Unit,
+    dragX: Float = 0f,
+    dragY: Float = 0f,
 ) {
     val context = LocalContext.current
     val permissions = arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
@@ -106,10 +132,7 @@ internal fun RoundVideoRecorder(
         if (!hasPermissions) permissionLauncher.launch(permissions)
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
+    RecorderPopup(onDismiss = onDismiss) { bottomInset ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -117,8 +140,15 @@ internal fun RoundVideoRecorder(
             contentAlignment = Alignment.Center,
         ) {
             if (hasPermissions) {
-                RecorderContent(hold = hold, onRecorded = onRecorded, onDismiss = onDismiss)
-            } else if (hold != null && hold != VideoNoteHold.Holding) {
+                RecorderContent(
+                    hold = hold,
+                    dragX = dragX,
+                    dragY = dragY,
+                    bottomInset = bottomInset,
+                    onRecorded = onRecorded,
+                    onDismiss = onDismiss,
+                )
+            } else if (hold != null && hold != VideoNoteHold.Holding && hold != VideoNoteHold.Locked) {
                 // Released while the permissions were being asked for: nothing was recorded.
                 LaunchedEffect(Unit) { onDismiss() }
             }
@@ -128,8 +158,11 @@ internal fun RoundVideoRecorder(
 
 @SuppressLint("MissingPermission") // Checked by RoundVideoRecorder before showing it.
 @Composable
-private fun RecorderContent(
+private fun BoxScope.RecorderContent(
     hold: VideoNoteHold?,
+    dragX: Float,
+    dragY: Float,
+    bottomInset: Dp,
     onRecorded: (File) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -169,6 +202,7 @@ private fun RecorderContent(
             onDismiss()
             return@LaunchedEffect
         }
+        // The recording is persistent, so switching cameras while recording carries on with the same video.
         provider.unbindAll()
         runCatching { provider.bindToLifecycle(lifecycleOwner, selector, preview, videoCapture) }
             .onSuccess { isCameraReady = true }
@@ -195,6 +229,7 @@ private fun RecorderContent(
         recording = videoCapture.output
             .prepareRecording(context, FileOutputOptions.Builder(file).build())
             .withAudioEnabled()
+            .asPersistentRecording()
             .start(ContextCompat.getMainExecutor(context)) { event ->
                 if (event is VideoRecordEvent.Finalize) {
                     if (isCancelled.get() || event.hasError() && event.error != VideoRecordEvent.Finalize.ERROR_DURATION_LIMIT_REACHED) {
@@ -221,6 +256,7 @@ private fun RecorderContent(
                 hasStartedFromHold = true
                 start()
             }
+            VideoNoteHold.Locked -> Unit
             VideoNoteHold.ReleasedToSend -> if (recording != null) stop() else onDismiss()
             VideoNoteHold.ReleasedToCancel -> cancel()
             null -> Unit
@@ -235,31 +271,220 @@ private fun RecorderContent(
         }
     }
 
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(contentAlignment = Alignment.Center) {
-            AndroidView(
-                factory = { previewView },
-                modifier = Modifier
-                    .size(300.dp)
-                    .clip(CircleShape),
+    val previewSize = (LocalConfiguration.current.screenWidthDp.dp - 32.dp).coerceAtMost(360.dp)
+    Box(
+        modifier = Modifier
+            .align(Alignment.Center)
+            .padding(bottom = if (hold != null) 96.dp else 160.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        AndroidView(
+            factory = { previewView },
+            modifier = Modifier
+                .size(previewSize)
+                .clip(CircleShape),
+        )
+        if (recording != null) {
+            Canvas(modifier = Modifier.size(previewSize + 12.dp)) {
+                drawArc(
+                    color = Color.White,
+                    startAngle = -90f,
+                    sweepAngle = 360f * elapsedMs / MAX_DURATION_MS,
+                    useCenter = false,
+                    style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round),
+                )
+            }
+        }
+    }
+
+    val switchCamera = @Composable { modifier: Modifier ->
+        IconButton(
+            onClick = { useFrontCamera = !useFrontCamera },
+            modifier = modifier.background(Color.Black.copy(alpha = 0.4f), CircleShape),
+        ) {
+            Icon(CompoundIcons.Restart(), contentDescription = stringResource(R.string.screen_room_video_message_switch_camera), tint = Color.White)
+        }
+    }
+
+    if (hold != null) {
+        HoldRecordingBar(
+            isLocked = hold == VideoNoteHold.Locked,
+            elapsedMs = elapsedMs,
+            dragX = dragX,
+            dragY = dragY,
+            buttonIcon = CompoundIcons.VideoCallSolid(),
+            onCancel = ::cancel,
+            onSend = ::stop,
+            switchCamera = switchCamera,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = bottomInset),
+        )
+    } else {
+        TapControls(
+            isRecording = recording != null,
+            elapsedMs = elapsedMs,
+            onCancel = ::cancel,
+            onRecordClick = { if (recording == null) start() else stop() },
+            switchCamera = switchCamera,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = bottomInset + 32.dp),
+        )
+    }
+}
+
+/**
+ * Telegram's recording bar, in place of the composer: the time with a blinking dot, "Slide to cancel" which follows
+ * the finger, the lock above the record button, and the record button under the finger. Once locked, the bar has a
+ * cancel button and the record button sends.
+ */
+@Composable
+internal fun HoldRecordingBar(
+    isLocked: Boolean,
+    elapsedMs: Long,
+    dragX: Float,
+    dragY: Float,
+    buttonIcon: ImageVector,
+    onCancel: () -> Unit,
+    onSend: () -> Unit,
+    switchCamera: (@Composable (Modifier) -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    // The distances at which the composer's gesture cancels and locks.
+    val cancelDistancePx = with(density) { 120.dp.toPx() }
+    val lockDistancePx = with(density) { 100.dp.toPx() }
+    val cancelProgress = (-dragX / cancelDistancePx).coerceIn(0f, 1f)
+    val lockProgress = (-dragY / lockDistancePx).coerceIn(0f, 1f)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 8.dp, end = 4.dp, bottom = 6.dp)
+            .height(200.dp),
+    ) {
+        switchCamera?.invoke(Modifier.align(Alignment.BottomStart).padding(bottom = 64.dp))
+        // The bar, behind the record button.
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(end = 36.dp)
+                .height(52.dp)
+                .background(ElementTheme.colors.bgCanvasDefault, RoundedCornerShape(26.dp))
+                .padding(start = 18.dp, end = 52.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BlinkingDot()
+            Spacer(modifier = Modifier.width(10.dp))
+            Text(
+                text = "%d:%02d,%d".format(elapsedMs / 60_000, elapsedMs / 1000 % 60, elapsedMs / 100 % 10),
+                style = ElementTheme.typography.fontBodyLgMedium,
+                color = ElementTheme.colors.textPrimary,
             )
-            if (recording != null) {
-                Canvas(modifier = Modifier.size(312.dp)) {
-                    drawArc(
-                        color = Color.White,
-                        startAngle = -90f,
-                        sweepAngle = 360f * elapsedMs / MAX_DURATION_MS,
-                        useCenter = false,
-                        style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round),
+            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                if (isLocked) {
+                    Text(
+                        text = stringResource(CommonStrings.action_cancel),
+                        style = ElementTheme.typography.fontBodyLgMedium,
+                        color = ElementTheme.colors.textCriticalPrimary,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(onClick = onCancel)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.screen_room_video_message_slide_to_cancel),
+                        style = ElementTheme.typography.fontBodyLgRegular,
+                        color = ElementTheme.colors.textSecondary,
+                        modifier = Modifier
+                            .offset { IntOffset((dragX * 0.6f).roundToInt(), 0) }
+                            .alpha(1f - cancelProgress),
                     )
                 }
             }
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        // The lock, above the record button: it rises to meet the finger as it slides up.
+        if (!isLocked) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp, bottom = 100.dp)
+                    .offset { IntOffset(0, (dragY * 0.3f).roundToInt()) }
+                    .width(44.dp)
+                    .background(ElementTheme.colors.bgCanvasDefault, RoundedCornerShape(22.dp))
+                    .padding(vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(
+                    imageVector = if (lockProgress >= 1f) CompoundIcons.LockSolid() else CompoundIcons.Lock(),
+                    contentDescription = null,
+                    tint = ElementTheme.colors.iconPrimary,
+                    modifier = Modifier.size(22.dp),
+                )
+                Icon(
+                    imageVector = CompoundIcons.ChevronUp(),
+                    contentDescription = null,
+                    tint = ElementTheme.colors.iconSecondary,
+                    modifier = Modifier
+                        .size(18.dp)
+                        .alpha(1f - lockProgress),
+                )
+            }
+        }
+        // The record button, under the finger while it's held, a send button once locked.
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .offset { IntOffset(dragX.roundToInt(), dragY.roundToInt()) }
+                .offset(x = 8.dp, y = 16.dp)
+                .size(84.dp)
+                .background(ElementTheme.colors.iconAccentPrimary, CircleShape)
+                .then(if (isLocked) Modifier.clickable(onClick = onSend) else Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = if (isLocked) CompoundIcons.SendSolid() else buttonIcon,
+                contentDescription = if (isLocked) stringResource(CommonStrings.action_send) else null,
+                tint = Color.White,
+                modifier = Modifier.size(32.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun BlinkingDot() {
+    val transition = rememberInfiniteTransition(label = "recording dot")
+    val alpha by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = 0.2f,
+        animationSpec = infiniteRepeatable(tween(600), RepeatMode.Reverse),
+        label = "recording dot alpha",
+    )
+    Box(
+        modifier = Modifier
+            .size(10.dp)
+            .alpha(alpha)
+            .background(Color(0xFFE53935), CircleShape),
+    )
+}
+
+/** The controls when recording from the attachment menu: a tap starts, a tap stops and sends. */
+@Composable
+private fun TapControls(
+    isRecording: Boolean,
+    elapsedMs: Long,
+    onCancel: () -> Unit,
+    onRecordClick: () -> Unit,
+    switchCamera: @Composable (Modifier) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            text = if (recording != null) {
-                val time = "%d:%02d".format(elapsedMs / 60_000, elapsedMs / 1000 % 60)
-                if (hold == VideoNoteHold.Holding) "$time   " + stringResource(R.string.screen_room_video_message_slide_to_cancel) else time
+            text = if (isRecording) {
+                "%d:%02d".format(elapsedMs / 60_000, elapsedMs / 1000 % 60)
             } else {
                 stringResource(R.string.screen_room_video_message_hint)
             },
@@ -269,13 +494,13 @@ private fun RecorderContent(
                 .background(Color.Black.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
                 .padding(horizontal = 12.dp, vertical = 4.dp),
         )
-        Spacer(modifier = Modifier.height(40.dp))
+        Spacer(modifier = Modifier.height(32.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = ::cancel) {
+            IconButton(onClick = onCancel) {
                 Icon(CompoundIcons.Close(), contentDescription = stringResource(CommonStrings.action_cancel), tint = Color.White)
             }
             // The record button: a red dot to start, a red square to stop and send.
@@ -284,16 +509,39 @@ private fun RecorderContent(
                     .size(76.dp)
                     .border(4.dp, Color.White, CircleShape)
                     .padding(8.dp)
-                    .clip(if (recording != null) RoundedCornerShape(8.dp) else CircleShape)
+                    .clip(if (isRecording) RoundedCornerShape(8.dp) else CircleShape)
                     .background(Color(0xFFE53935))
-                    .clickable { if (recording == null) start() else stop() },
+                    .clickable(onClick = onRecordClick),
             )
-            IconButton(
-                onClick = { useFrontCamera = !useFrontCamera },
-                enabled = recording == null,
-            ) {
-                Icon(CompoundIcons.Restart(), contentDescription = stringResource(R.string.screen_room_video_message_switch_camera), tint = Color.White)
-            }
+            switchCamera(Modifier)
         }
     }
+}
+
+/**
+ * The recorder's window, over the room: a popup that doesn't take the focus, so the keyboard stays as it is, like in
+ * Telegram, where a dialog would close it. [content] gets the height of the keyboard or navigation bar at the bottom,
+ * which the popup doesn't get itself.
+ */
+@Composable
+internal fun RecorderPopup(
+    onDismiss: () -> Unit,
+    content: @Composable (bottomInset: Dp) -> Unit,
+) {
+    val density = LocalDensity.current
+    val bottomInset = with(density) {
+        maxOf(WindowInsets.ime.getBottom(density), WindowInsets.navigationBars.getBottom(density)).toDp()
+    }
+    Popup(
+        // The whole window, wherever the composer that shows it is.
+        popupPositionProvider = WindowPositionProvider,
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = false, dismissOnBackPress = false, dismissOnClickOutside = false, clippingEnabled = false),
+    ) {
+        content(bottomInset)
+    }
+}
+
+private object WindowPositionProvider : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize) = IntOffset.Zero
 }

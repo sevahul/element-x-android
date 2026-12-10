@@ -19,6 +19,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -227,6 +228,9 @@ class MessageComposerPresenter(
         var showAttachmentSourcePicker: Boolean by remember { mutableStateOf(false) }
         var showVideoMessageRecorder: Boolean by remember { mutableStateOf(false) }
         var videoNoteHold: VideoNoteHold? by remember { mutableStateOf(null) }
+        var videoNoteDragX by remember { mutableFloatStateOf(0f) }
+        var videoNoteDragY by remember { mutableFloatStateOf(0f) }
+        var isVoiceHold by remember { mutableStateOf(false) }
         var showEmojiPicker: Boolean by remember { mutableStateOf(false) }
         // The picker presenter is composed only while the picker is visible, so recent emojis reload each time it opens.
         val emojiPickerState = if (showEmojiPicker) {
@@ -391,7 +395,23 @@ class MessageComposerPresenter(
                 is MessageComposerEvent.VideoNote -> when (val videoNoteEvent = event.event) {
                     VideoNoteEvent.Start -> {
                         videoNoteHold = VideoNoteHold.Holding
+                        videoNoteDragX = 0f
+                        videoNoteDragY = 0f
                         showVideoMessageRecorder = true
+                    }
+                    is VideoNoteEvent.Drag -> {
+                        videoNoteDragX = videoNoteEvent.x
+                        videoNoteDragY = videoNoteEvent.y
+                    }
+                    is VideoNoteEvent.VoiceHold -> {
+                        isVoiceHold = videoNoteEvent.isHolding
+                        videoNoteDragX = 0f
+                        videoNoteDragY = 0f
+                    }
+                    VideoNoteEvent.Lock -> if (showVideoMessageRecorder) {
+                        videoNoteHold = VideoNoteHold.Locked
+                        videoNoteDragX = 0f
+                        videoNoteDragY = 0f
                     }
                     is VideoNoteEvent.Stop -> if (showVideoMessageRecorder) {
                         videoNoteHold = if (videoNoteEvent.cancel) VideoNoteHold.ReleasedToCancel else VideoNoteHold.ReleasedToSend
@@ -488,6 +508,9 @@ class MessageComposerPresenter(
             showAttachmentSourcePicker = showAttachmentSourcePicker,
             showVideoMessageRecorder = showVideoMessageRecorder,
             videoNoteHold = videoNoteHold,
+            videoNoteDragX = videoNoteDragX,
+            videoNoteDragY = videoNoteDragY,
+            isVoiceHold = isVoiceHold,
             emojiPickerState = emojiPickerState,
             showTextFormatting = showTextFormatting,
             canShareLocation = canShareLocation,
