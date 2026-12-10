@@ -18,6 +18,8 @@ data class TimelineItemNoticeContent(
     override val formattedBody: CharSequence,
     override val isEdited: Boolean,
     override val messageTree: DocumentNode? = null,
+    // Set when the notice is a call bridged from Telegram, to show it as a call.
+    val call: BridgedCall? = null,
 ) : TimelineItemTextBasedContent {
     override val type: String = "TimelineItemNoticeContent"
     override val plainText: String = htmlDocument?.toPlainText() ?: body

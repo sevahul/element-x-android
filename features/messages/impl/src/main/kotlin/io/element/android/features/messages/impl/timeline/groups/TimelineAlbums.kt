@@ -9,10 +9,12 @@ package io.element.android.features.messages.impl.timeline.groups
 
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.features.messages.impl.timeline.model.TimelineItemGroupPosition
+import io.element.android.features.messages.impl.timeline.model.event.BridgedCall
 import io.element.android.features.messages.impl.timeline.model.event.GalleryItem
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemEventContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemGalleryContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemImageContent
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemNoticeContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVideoContent
 import io.element.android.libraries.core.mimetype.MimeTypes.isMimeTypeAnimatedImage
 import io.element.android.libraries.htmlrenderer.api.DocumentNode
@@ -33,6 +35,12 @@ private const val MAX_ALBUM_SIZE = 10
  *
  * The items are ordered from the most recent one, as the timeline is.
  */
+/** Leaves out the notices the bridge sends when a Telegram call starts ringing: the call is shown once it's over. */
+internal fun List<TimelineItem>.withoutCallStartedNotices(): List<TimelineItem> = filterNot { item ->
+    val content = (item as? TimelineItem.Event)?.content
+    content is TimelineItemNoticeContent && BridgedCall.isCallStartedNotice(content.body)
+}
+
 internal fun List<TimelineItem>.withAlbumsMerged(): List<TimelineItem> {
     val result = ArrayList<TimelineItem>(size)
     // The album being collected, from the most recent item.

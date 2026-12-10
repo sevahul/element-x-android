@@ -16,6 +16,7 @@ import io.element.android.features.messages.impl.timeline.factories.event.Timeli
 import io.element.android.features.messages.impl.timeline.factories.virtual.TimelineItemVirtualFactory
 import io.element.android.features.messages.impl.timeline.groups.TimelineItemGrouper
 import io.element.android.features.messages.impl.timeline.groups.withAlbumsMerged
+import io.element.android.features.messages.impl.timeline.groups.withoutCallStartedNotices
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
 import io.element.android.features.messages.impl.timeline.model.virtual.TimelineItemReadMarkerModel
 import io.element.android.libraries.androidutils.diff.DiffCacheUpdater
@@ -87,7 +88,7 @@ class TimelineItemsFactory(
                 newTimelineItemStates.add(cacheItem)
             }
         }
-        val result = timelineItemGrouper.group(newTimelineItemStates.withAlbumsMerged())
+        val result = timelineItemGrouper.group(newTimelineItemStates.withoutCallStartedNotices().withAlbumsMerged())
             .withoutReadMarkerAtTheBottom()
             .withVirtualItemIdsBasedOnContent()
             .toImmutableList()

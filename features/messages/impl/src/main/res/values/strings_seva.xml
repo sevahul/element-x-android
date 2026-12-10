@@ -8,4 +8,14 @@
     <string name="screen_room_video_message_switch_camera">Switch camera</string>
     <string name="screen_room_video_message_slide_to_cancel">‹ Slide to cancel</string>
     <string name="screen_room_timeline_transcription_empty">No speech in this message</string>
+    <string name="screen_room_timeline_call_outgoing">Outgoing call</string>
+    <string name="screen_room_timeline_call_incoming">Incoming call</string>
+    <string name="screen_room_timeline_call_missed">Missed call</string>
+    <string name="screen_room_timeline_call_cancelled">Cancelled call</string>
+    <string name="screen_room_timeline_call_declined">Declined call</string>
+    <string name="screen_room_timeline_video_call_outgoing">Outgoing video call</string>
+    <string name="screen_room_timeline_video_call_incoming">Incoming video call</string>
+    <string name="screen_room_timeline_video_call_missed">Missed video call</string>
+    <string name="screen_room_timeline_video_call_cancelled">Cancelled video call</string>
+    <string name="screen_room_timeline_video_call_declined">Declined video call</string>
 </resources>

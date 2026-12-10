@@ -8,6 +8,8 @@
 
 package io.element.android.features.messages.impl.timeline.factories.event
 
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemNoticeContent
+import io.element.android.features.messages.impl.timeline.model.event.BridgedCall
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -47,6 +49,7 @@ class TimelineItemEventFactory(
     private val dateFormatter: DateFormatter,
     private val permalinkParser: PermalinkParser,
     private val summaryFormatter: MessageSummaryFormatter,
+    private val ownBridgedAccounts: OwnBridgedAccounts,
 ) {
     @AssistedFactory
     interface Creator {
@@ -100,6 +103,11 @@ class TimelineItemEventFactory(
             null -> null
         }
 
+        val isMine = currentTimelineItem.event.isOwn || currentSender in ownBridgedAccounts.get()
+        val content = when (val content = contentFactory.create(currentTimelineItem.event)) {
+            is TimelineItemNoticeContent -> content.copy(call = BridgedCall.parse(content.body, isOutgoing = isMine))
+            else -> content
+        }
         return TimelineItem.Event(
             id = currentTimelineItem.uniqueId,
             eventId = currentTimelineItem.eventId,
@@ -107,8 +115,8 @@ class TimelineItemEventFactory(
             senderId = currentSender,
             senderProfile = senderProfile,
             senderAvatar = senderAvatarData,
-            content = contentFactory.create(currentTimelineItem.event),
-            isMine = currentTimelineItem.event.isOwn,
+            content = content,
+            isMine = isMine,
             isEditable = currentTimelineItem.event.isEditable,
             canBeRepliedTo = currentTimelineItem.event.canBeRepliedTo,
             sentTimeMillis = currentTimelineItem.event.timestamp,

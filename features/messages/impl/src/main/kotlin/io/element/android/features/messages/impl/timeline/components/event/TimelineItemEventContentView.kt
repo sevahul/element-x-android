@@ -8,6 +8,7 @@
 
 package io.element.android.features.messages.impl.timeline.components.event
 
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemNoticeContent
 import android.text.SpannedString
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -153,6 +154,7 @@ fun TimelineItemEventContentView(
                     content = content,
                     onContentLayoutChange = calculatedOnContentLayoutChange,
                 )
+                is TimelineItemNoticeContent if content.call != null -> TimelineItemCallView(call = content.call)
                 is TimelineItemTextBasedContent -> TimelineItemTextView(
                     content = content,
                     onLinkClick = onLinkClick,
