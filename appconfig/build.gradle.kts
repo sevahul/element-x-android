@@ -30,16 +30,17 @@ android {
         )
         buildConfigFieldStr(
             name = "BUG_REPORT_URL",
-            value = if (isEnterpriseBuild) {
-                BuildTimeConfig.BUG_REPORT_URL ?: ""
+            // seva: our own rageshake server when one is configured, also in non-enterprise builds.
+            value = BuildTimeConfig.BUG_REPORT_URL ?: if (isEnterpriseBuild) {
+                ""
             } else {
                 "https://rageshakes.element.io/api/submit"
             },
         )
         buildConfigFieldStr(
             name = "BUG_REPORT_APP_NAME",
-            value = if (isEnterpriseBuild) {
-                BuildTimeConfig.BUG_REPORT_APP_NAME ?: ""
+            value = BuildTimeConfig.BUG_REPORT_APP_NAME ?: if (isEnterpriseBuild) {
+                ""
             } else {
                 "element-x-android"
             },

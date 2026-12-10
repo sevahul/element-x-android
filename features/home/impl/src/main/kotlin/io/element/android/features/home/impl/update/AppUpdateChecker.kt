@@ -91,6 +91,8 @@ class AppUpdateChecker(
             val json = JSONArray(response.body.string())
             (0 until json.length()).map { json.getJSONObject(it) }
                 .filterNot { it.optBoolean("draft") || it.optBoolean("prerelease") }
+                // GitHub doesn't list releases by publication date: newest first, as the update check expects.
+                .sortedByDescending { it.optString("published_at") }
                 .map {
                     AppRelease(
                         tag = it.getString("tag_name"),

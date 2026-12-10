@@ -8,6 +8,7 @@
 
 package io.element.android.features.preferences.impl.root
 
+import android.content.ContextWrapper
 import com.google.common.truth.Truth.assertThat
 import io.element.android.libraries.matrix.test.core.aBuildMeta
 import io.element.android.services.toolbox.test.strings.FakeStringProvider
@@ -23,9 +24,11 @@ class VersionFormatterTest {
                 gitBranchName = "main",
                 versionName = "versionName",
                 versionCode = 123
-            )
+            ),
+            // No package manager: the install time is left out.
+            context = ContextWrapper(null),
         )
-        assertThat(sut.get()).isEqualTo("${VERSION}versionName, 123")
+        assertThat(sut.get().lines().first()).isEqualTo("${VERSION}versionName, 123")
     }
 
     companion object {

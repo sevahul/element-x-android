@@ -27,8 +27,9 @@ object BuildTimeConfig {
     val SERVICES_POSTHOG_APIKEY: String? = null
     val SERVICES_SENTRY_DSN: String? = null
     val SERVICES_SENTRY_DSN_RUST: String? = null
-    val BUG_REPORT_URL: String? = null
-    val BUG_REPORT_APP_NAME: String? = null
+    // seva-pc's rageshake server, reached through Synapse (stt_proxy module); see ~/matrix-work/rageshake.
+    val BUG_REPORT_URL: String? = "https://matrix.sevahul.com/_synapse/client/rageshake/submit"
+    val BUG_REPORT_APP_NAME: String? = "element-x-seva"
     const val PUSH_CONFIG_INCLUDE_FIREBASE: Boolean = true
     const val PUSH_CONFIG_INCLUDE_UNIFIED_PUSH: Boolean = true
     val PUSHER_APP_ID_RELEASE: String? = null

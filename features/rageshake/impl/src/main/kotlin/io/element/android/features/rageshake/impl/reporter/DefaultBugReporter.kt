@@ -38,23 +38,6 @@ import io.element.android.libraries.matrix.api.core.UserId
 import io.element.android.libraries.matrix.api.tracing.TracingService
 import io.element.android.libraries.network.useragent.UserAgentProvider
 import io.element.android.libraries.sessionstorage.api.SessionStore
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaTypeOrNull
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.asRequestBody
-import okhttp3.RequestBody.Companion.toRequestBody
-import okhttp3.Response
-import org.json.JSONException
-import org.json.JSONObject
-import timber.log.Timber
 import java.io.File
 import java.io.IOException
 import java.io.OutputStreamWriter
@@ -64,6 +47,26 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.asRequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okio.BufferedSink
+import org.json.JSONException
+import org.json.JSONObject
+import timber.log.Timber
 
 /**
  * BugReporter creates and sends the bug reports.
@@ -339,10 +342,20 @@ class DefaultBugReporter(
                     listener.onProgress(percentage)
                 }
                 // build the request
-                val request = Request.Builder()
-                    .url(url)
-                    .post(requestBody)
-                    .build()
+                val request = if (url.encodedPath.startsWith("/_synapse/client/")) {
+                    // A rageshake server behind a Synapse module: Synapse refuses multipart bodies, so the body goes
+                    // as plain bytes and the module puts the real content type back.
+                    Request.Builder()
+                        .url(url)
+                        .header("X-Rageshake-Content-Type", requestBody.contentType().toString())
+                        .post(OctetStreamBody(requestBody))
+                        .build()
+                } else {
+                    Request.Builder()
+                        .url(url)
+                        .post(requestBody)
+                        .build()
+                }
                 var errorMessage: String? = null
                 // trigger the request
                 try {
@@ -497,4 +510,11 @@ class DefaultBugReporter(
                 "\n\n--------------------------------- truncated, see the attached logs ---------------------------------"
         }
     }
+}
+
+/** Sends [body] as is, but labelled application/octet-stream. */
+private class OctetStreamBody(private val body: RequestBody) : RequestBody() {
+    override fun contentType() = "application/octet-stream".toMediaType()
+    override fun contentLength() = body.contentLength()
+    override fun writeTo(sink: BufferedSink) = body.writeTo(sink)
 }

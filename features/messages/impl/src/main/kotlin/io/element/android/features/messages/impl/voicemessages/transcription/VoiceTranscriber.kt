@@ -34,7 +34,8 @@ import java.util.concurrent.TimeUnit
 sealed interface Transcription {
     data object Loading : Transcription
     data class Done(val text: String) : Transcription
-    data object Failed : Transcription
+    // The reason, shown to help tell a server problem from a network one.
+    data class Failed(val reason: String) : Transcription
 }
 
 /** The transcriptions of the room's voice messages, for the timeline to show under them. */
@@ -65,6 +66,7 @@ class VoiceTranscriber(
 
     suspend fun transcribe(eventId: EventId, mediaSource: MediaSource, mimeType: String, filename: String) {
         if (transcriptions.value[eventId] is Transcription.Loading || transcriptions.value[eventId] is Transcription.Done) return
+        Timber.i("Transcribing $eventId")
         transcriptions.update { it + (eventId to Transcription.Loading) }
         val result = runCatching {
             val session = sessionStore.getSession(sessionId.value) ?: error("No session")
@@ -76,14 +78,14 @@ class VoiceTranscriber(
                         .post(File(mediaFile.path()).asRequestBody(mimeType.toMediaTypeOrNull()))
                         .build()
                     httpClient.newCall(request).execute().use { response ->
-                        check(response.isSuccessful) { "HTTP ${response.code}" }
+                        check(response.isSuccessful) { "HTTP ${response.code}: ${response.body.string().take(200)}" }
                         JSONObject(response.body.string()).getString("text")
                     }
                 }
             }
         }
         transcriptions.update { map ->
-            map + (eventId to result.fold(onSuccess = { Transcription.Done(it) }, onFailure = { Transcription.Failed }))
+            map + (eventId to result.fold(onSuccess = { Transcription.Done(it) }, onFailure = { Transcription.Failed(it.message ?: it::class.java.simpleName) }))
         }
         result.exceptionOrNull()?.let { Timber.w(it, "Failed to transcribe voice message") }
     }

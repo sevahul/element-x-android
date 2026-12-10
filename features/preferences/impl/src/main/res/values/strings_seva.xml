@@ -3,4 +3,5 @@
     <string name="screen_share_contact_title">Share my contact</string>
     <string name="screen_share_contact_hint">Scan this code with a phone camera to open a chat with you.</string>
     <string name="screen_share_contact_share_link">Share link</string>
+    <string name="settings_build">Build %1$s · installed %2$s</string>
 </resources>

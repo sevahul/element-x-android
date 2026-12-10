@@ -30,7 +30,8 @@ internal fun VoiceTranscriptionView(
         } else {
             transcription.text to ElementTheme.colors.textPrimary
         }
-        Transcription.Failed -> stringResource(R.string.screen_room_timeline_transcription_failed) to ElementTheme.colors.textCriticalPrimary
+        is Transcription.Failed -> stringResource(R.string.screen_room_timeline_transcription_failed) + "\n" + transcription.reason to
+            ElementTheme.colors.textCriticalPrimary
     }
     Text(
         text = text,
