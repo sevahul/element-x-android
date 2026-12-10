@@ -8,7 +8,6 @@
 
 package io.element.android.features.messages.impl
 
-import androidx.lifecycle.lifecycleScope
 import io.element.android.features.messages.impl.nativechat.NativeChats
 import android.app.Activity
 import android.content.Context
@@ -336,9 +335,7 @@ class MessagesNode(
                 onCreatePollClick = callback::navigateToCreatePoll,
                 onJoinCallClick = { isAudioCall ->
                     // A bridged chat can't be called from Matrix: its messenger's app is opened instead, to call there.
-                    lifecycleScope.launch {
-                        if (!nativeChats.open(room.roomId)) callback.navigateToRoomCall(room.roomId, isAudioCall)
-                    }
+                    if (!nativeChats.open(room.info())) callback.navigateToRoomCall(room.roomId, isAudioCall)
                 },
                 onViewAllPinnedMessagesClick = callback::navigateToPinnedMessagesList,
                 modifier = modifier,

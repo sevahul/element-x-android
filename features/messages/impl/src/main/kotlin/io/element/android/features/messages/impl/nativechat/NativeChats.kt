@@ -12,57 +12,66 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.net.toUri
 import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.SingleIn
-import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.di.annotations.ApplicationContext
-import io.element.android.libraries.matrix.api.MatrixClient
-import io.element.android.libraries.matrix.api.core.RoomId
-import org.json.JSONObject
+import io.element.android.libraries.matrix.api.room.RoomInfo
 import timber.log.Timber
 
-/** Set by the homeserver's admin: `{"links": {"!room:example.org": "tg://openmessage?user_id=123", ...}}`. */
-private const val ACCOUNT_DATA_TYPE = "org.interferolog.native_chats"
+// The users the mautrix bridges create for the people of each network, e.g. @telegram_123456:example.org.
+private val TELEGRAM_USER = Regex("^@telegram_(\\d+):")
+private val WHATSAPP_PHONE_USER = Regex("^@whatsapp_(\\d+):")
+private val WHATSAPP_USER = Regex("^@whatsapp_")
 
-// A link to open a messenger's app, for chats it has no link to, like WhatsApp groups.
-private const val APP_LINK_PREFIX = "app:"
-private val APP_PACKAGES = mapOf(
-    "telegram" to listOf("org.telegram.messenger", "org.telegram.messenger.web"),
-    "whatsapp" to listOf("com.whatsapp", "com.whatsapp.w4b"),
-)
+// The WhatsApp bridge puts the number in the topic of private chats: "WhatsApp private chat · +4312345678".
+private val WHATSAPP_TOPIC_PHONE = Regex("· \\+(\\d+)")
+
+private val TELEGRAM_PACKAGES = listOf("org.telegram.messenger", "org.telegram.messenger.web")
+private val WHATSAPP_PACKAGES = listOf("com.whatsapp", "com.whatsapp.w4b")
 
 /**
  * Opens a bridged chat in its messenger's app, e.g. a Telegram chat in Telegram: calls can't be bridged, so the
  * call buttons of a bridged chat open it there, to call from there.
+ *
+ * Private chats open the chat itself, other chats only the app, as there's no link to them.
  */
-@SingleIn(SessionScope::class)
 @Inject
 class NativeChats(
     @ApplicationContext private val context: Context,
-    private val matrixClient: MatrixClient,
 ) {
-    /** Opens the chat of [roomId] in its messenger's app, returns false when it isn't a bridged chat. */
-    suspend fun open(roomId: RoomId): Boolean {
-        // Fetched each time, so that chats bridged since are found: it's only on a tap.
-        val link = matrixClient.getAccountData(ACCOUNT_DATA_TYPE).getOrNull()
-            ?.let { runCatching { JSONObject(it).optJSONObject("links")?.optString(roomId.value) }.getOrNull() }
-            ?.takeIf { it.isNotEmpty() }
-            ?: return false
-        val intent = if (link.startsWith(APP_LINK_PREFIX)) {
-            APP_PACKAGES[link.removePrefix(APP_LINK_PREFIX)].orEmpty()
-                .firstNotNullOfOrNull { context.packageManager.getLaunchIntentForPackage(it) }
-        } else {
-            Intent(Intent.ACTION_VIEW, link.toUri())
+    /** Opens the chat of the room in its messenger's app, returns false when it isn't a bridged chat. */
+    fun open(room: RoomInfo): Boolean {
+        val members = room.heroes.map { it.userId.value }
+        // The person a private chat is with, among the bridged users: the bridge's bot is in the room too.
+        val other = members
+            .filter { TELEGRAM_USER.containsMatchIn(it) || WHATSAPP_USER.containsMatchIn(it) }
+            .singleOrNull()
+            ?.takeIf { room.isDirect }
+        val intent = when {
+            other != null && TELEGRAM_USER.containsMatchIn(other) ->
+                viewIntent("tg://openmessage?user_id=${TELEGRAM_USER.find(other)!!.groupValues[1]}")
+            other != null && WHATSAPP_USER.containsMatchIn(other) -> {
+                val phone = WHATSAPP_PHONE_USER.find(other)?.groupValues?.get(1)
+                    ?: room.topic?.let { WHATSAPP_TOPIC_PHONE.find(it)?.groupValues?.get(1) }
+                phone?.let { viewIntent("https://wa.me/$it") } ?: launchIntent(WHATSAPP_PACKAGES)
+            }
+            members.any { TELEGRAM_USER.containsMatchIn(it) } -> launchIntent(TELEGRAM_PACKAGES)
+            members.any { WHATSAPP_USER.containsMatchIn(it) } -> launchIntent(WHATSAPP_PACKAGES)
+            else -> return false
         }
         if (intent == null) {
-            Timber.w("No app to open $link")
+            Timber.w("No app to open the bridged chat ${room.id}")
             return false
         }
         return try {
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             true
         } catch (e: ActivityNotFoundException) {
-            Timber.w(e, "No app to open $link")
+            Timber.w(e, "No app to open the bridged chat ${room.id}")
             false
         }
     }
+
+    private fun viewIntent(link: String) = Intent(Intent.ACTION_VIEW, link.toUri())
+
+    private fun launchIntent(packages: List<String>): Intent? =
+        packages.firstNotNullOfOrNull { context.packageManager.getLaunchIntentForPackage(it) }
 }
