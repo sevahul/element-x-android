@@ -31,6 +31,8 @@ data class AppRelease(
     val tag: String,
     val notes: String,
     val url: String,
+    // The full hash of the commit the release was built from.
+    val commit: String,
 )
 
 /**
@@ -89,14 +91,20 @@ class AppUpdateChecker(
             val json = JSONArray(response.body.string())
             (0 until json.length()).map { json.getJSONObject(it) }
                 .filterNot { it.optBoolean("draft") || it.optBoolean("prerelease") }
-                .map { AppRelease(tag = it.getString("tag_name"), notes = it.optString("body"), url = it.getString("html_url")) }
+                .map {
+                    AppRelease(
+                        tag = it.getString("tag_name"),
+                        notes = it.optString("body"),
+                        url = it.getString("html_url"),
+                        commit = it.optString("target_commitish"),
+                    )
+                }
         }
     }
 
-    // Tags end with the commit they were built from: seva-20261210-1223-2e7eb483f3.
+    // Releases are created with the full commit hash as their target; the app knows its short hash.
     private fun AppRelease.isBuildOf(revision: String): Boolean {
-        val sha = tag.substringAfterLast('-').takeIf { it.length >= 7 && it.all { c -> c in '0'..'9' || c in 'a'..'f' } }
-        return sha != null && (sha.startsWith(revision) || revision.startsWith(sha))
+        return revision.length >= 7 && commit.startsWith(revision)
     }
 
     private companion object {
