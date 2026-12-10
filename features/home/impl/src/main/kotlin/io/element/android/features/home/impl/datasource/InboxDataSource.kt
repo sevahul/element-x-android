@@ -35,7 +35,7 @@ import kotlinx.coroutines.flow.map
 private const val ALL_ROOMS_PAGE_SIZE = 10_000
 
 // The topic of the personal space each mautrix bridge creates for its user, e.g. "Your Telegram bridged chats - name".
-private val BRIDGE_SPACE_TOPIC = Regex("^Your (.+) bridged chats")
+private val BRIDGE_SPACE_TOPIC = Regex("^Your (.+?) bridged chats(?: - (.+))?")
 
 /**
  * The inboxes and the rooms in each of them.
@@ -79,13 +79,19 @@ class InboxDataSource(
     private val bridgedRoomIdsFlow: Flow<Map<String, Set<RoomId>>> = client.spaceService.spaceFiltersFlow
         .map { filters ->
             val descendantsBySpace = filters.associate { it.spaceRoom.roomId to it.descendants }
-            filters
-                .mapNotNull { filter ->
-                    val network = BRIDGE_SPACE_TOPIC.find(filter.spaceRoom.topic.orEmpty())?.groupValues?.get(1)
-                    network?.let { it to descendantsBySpace.allDescendants(filter.spaceRoom.roomId) }
-                }
-                // Several logins to the same network share one inbox.
-                .groupBy(keySelector = { it.first }, valueTransform = { it.second })
+            val logins = filters.mapNotNull { filter ->
+                val match = BRIDGE_SPACE_TOPIC.find(filter.spaceRoom.topic.orEmpty()) ?: return@mapNotNull null
+                Triple(match.groupValues[1], match.groupValues[2], descendantsBySpace.allDescendants(filter.spaceRoom.roomId))
+            }
+            // Several accounts on one network, like two Instagram profiles, each get an inbox, named after the account.
+            val accountsByNetwork = logins.groupBy { it.first }.mapValues { (_, l) -> l.map { it.second }.distinct().size }
+            logins
+                .groupBy(
+                    keySelector = { (network, account, _) ->
+                        if (accountsByNetwork.getValue(network) > 1 && account.isNotEmpty()) "$network · $account" else network
+                    },
+                    valueTransform = { it.third },
+                )
                 .mapValues { (_, roomIds) -> roomIds.flatten().toSet() }
         }
         .distinctUntilChanged()

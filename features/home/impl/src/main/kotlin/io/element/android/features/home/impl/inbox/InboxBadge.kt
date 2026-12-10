@@ -111,7 +111,8 @@ private data class BadgeStyle(val color: Color, val icon: ImageVector?, val lett
 @Composable
 private fun Inbox.badgeStyle(): BadgeStyle = when (this) {
     Inbox.All, Inbox.Matrix -> BadgeStyle(color = ElementTheme.colors.iconSecondary, icon = CompoundIcons.ChatSolid())
-    is Inbox.Network -> when (name.lowercase()) {
+    // The name may have the account after it, e.g. "Instagram · seva", with several accounts on the network.
+    is Inbox.Network -> when (name.lowercase().substringBefore(" · ")) {
         "telegram" -> BadgeStyle(color = Color(0xFF2AABEE), icon = PaperPlane)
         "whatsapp" -> BadgeStyle(color = Color(0xFF25D366), icon = CompoundIcons.VoiceCallSolid())
         "instagram" -> BadgeStyle(color = Color(0xFFE1306C), icon = CompoundIcons.TakePhotoSolid())
