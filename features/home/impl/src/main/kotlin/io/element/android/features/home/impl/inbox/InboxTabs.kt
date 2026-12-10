@@ -7,6 +7,9 @@
 
 package io.element.android.features.home.impl.inbox
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -82,11 +85,31 @@ private fun InboxTab(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Text(
-                text = summary.inbox.title(),
-                style = ElementTheme.typography.fontBodyMdMedium,
-                color = if (isSelected) ElementTheme.colors.textActionAccent else ElementTheme.colors.textSecondary,
-            )
+            // The messengers as their icons, which all fit, with the account for one of several on a network.
+            if (summary.inbox == Inbox.All) {
+                Text(
+                    text = summary.inbox.title(),
+                    style = ElementTheme.typography.fontBodyMdMedium,
+                    color = if (isSelected) ElementTheme.colors.textActionAccent else ElementTheme.colors.textSecondary,
+                )
+            } else {
+                InboxBadge(
+                    inbox = summary.inbox,
+                    size = 26.dp,
+                    borderColor = Color.Transparent,
+                    modifier = Modifier
+                        .alpha(if (isSelected) 1f else 0.6f)
+                        .semantics { contentDescription = summary.inbox.key },
+                )
+                (summary.inbox as? Inbox.Network)?.name?.substringAfter(" · ", "")?.takeIf { it.isNotEmpty() }?.let { account ->
+                    Text(
+                        text = account,
+                        style = ElementTheme.typography.fontBodySmMedium,
+                        color = if (isSelected) ElementTheme.colors.textActionAccent else ElementTheme.colors.textSecondary,
+                        maxLines = 1,
+                    )
+                }
+            }
             if (summary.unreadChats > 0) {
                 UnreadIndicatorAtom(
                     count = summary.unreadChats.toLong(),

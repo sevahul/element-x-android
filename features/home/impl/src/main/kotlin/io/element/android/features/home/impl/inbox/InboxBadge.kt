@@ -75,16 +75,17 @@ internal fun InboxBadgedAvatar(
 }
 
 @Composable
-private fun InboxBadge(
+internal fun InboxBadge(
     inbox: Inbox,
     size: Dp,
     modifier: Modifier = Modifier,
+    borderColor: Color = ElementTheme.colors.bgCanvasDefault,
 ) {
     val style = inbox.badgeStyle()
     Box(
         modifier = modifier
             .size(size)
-            .border(1.5.dp, ElementTheme.colors.bgCanvasDefault, CircleShape)
+            .border(1.5.dp, borderColor, CircleShape)
             .padding(1.5.dp)
             .background(style.color, CircleShape),
         contentAlignment = Alignment.Center,
