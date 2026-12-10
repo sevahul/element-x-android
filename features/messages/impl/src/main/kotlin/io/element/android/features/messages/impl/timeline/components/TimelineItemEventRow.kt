@@ -1039,7 +1039,7 @@ private fun MessageEventBubbleContent(
         when (val content = event.content) {
             is TimelineItemImageContent -> if (content.showCaption) TimestampPosition.Aligned else TimestampPosition.Overlay
             is TimelineItemVideoContent -> if (content.showCaption) TimestampPosition.Aligned else TimestampPosition.Overlay
-            is TimelineItemGalleryContent -> if (content.showCaption) TimestampPosition.Aligned else TimestampPosition.Below
+            is TimelineItemGalleryContent -> if (content.showCaption) TimestampPosition.Aligned else TimestampPosition.Overlay
             is TimelineItemAttachmentsContent -> if (content.showCaption) TimestampPosition.Aligned else TimestampPosition.Below
             is TimelineItemStickerContent -> TimestampPosition.Overlay
             is TimelineItemLocationContent -> {
@@ -1069,7 +1069,8 @@ private fun MessageEventBubbleContent(
         when (event.content) {
             is TimelineItemImageContent -> if (event.content.showCaption) ContentPadding.CaptionedMedia else ContentPadding.Media
             is TimelineItemVideoContent -> if (event.content.showCaption) ContentPadding.CaptionedMedia else ContentPadding.Media
-            is TimelineItemGalleryContent -> ContentPadding.CaptionedMedia
+            // Without a caption, the photos fill the bubble, like a single image and like Telegram's albums.
+            is TimelineItemGalleryContent -> if (event.content.showCaption) ContentPadding.CaptionedMedia else ContentPadding.Media
             is TimelineItemAttachmentsContent -> ContentPadding.CaptionedMedia
             is TimelineItemStickerContent,
             is TimelineItemLocationContent -> ContentPadding.Media

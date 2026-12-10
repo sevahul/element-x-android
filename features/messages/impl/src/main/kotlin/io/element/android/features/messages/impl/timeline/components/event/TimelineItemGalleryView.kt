@@ -10,16 +10,17 @@ package io.element.android.features.messages.impl.timeline.components.event
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -49,16 +50,19 @@ import io.element.android.libraries.matrix.ui.media.contentvalidation.ContentVal
 import io.element.android.libraries.matrix.ui.media.contentvalidation.collectMediaState
 import io.element.android.libraries.matrix.ui.media.contentvalidation.rememberEventContentValidationState
 import io.element.android.libraries.ui.utils.time.formatShort
-import kotlinx.collections.immutable.ImmutableList
 
-private const val MAX_TILES = 5
-private val GALLERY_WIDTH = 264.dp
-private val GRID_SPACING = 4.dp
+// Telegram albums hold up to 10 items: show them all, like Telegram does.
+private const val MAX_TILES = 10
+private val GRID_SPACING = 2.dp
 private val GROUP_CORNER_RADIUS = 6.dp
 
-private val SINGLE_IMAGE_HEIGHT = 130.dp
-private val TWO_IMAGE_ROW_HEIGHT = 130.dp
-private val THREE_IMAGE_ROW_HEIGHT = 85.dp
+// Items are laid out in rows of up to 3, the shorter row first, like Telegram's albums.
+private const val MAX_ROW_SIZE = 3
+
+// Keeps very wide or tall items from making a row a sliver or taller than the screen.
+private const val MIN_ITEM_ASPECT_RATIO = 0.6f
+private const val MAX_ITEM_ASPECT_RATIO = 2.5f
+private const val MIN_ROW_ASPECT_RATIO = 0.9f
 
 @Composable
 fun TimelineItemGalleryView(
@@ -69,193 +73,56 @@ fun TimelineItemGalleryView(
     modifier: Modifier = Modifier,
 ) {
     val totalItems = content.items.size
-    val showOverflow = totalItems > MAX_TILES
-    val overflowCount = totalItems - MAX_TILES
-    Column(modifier = modifier) {
-        val containerModifier = Modifier.clip(RoundedCornerShape(GROUP_CORNER_RADIUS))
-        Column(
-            modifier = containerModifier.width(GALLERY_WIDTH),
-            verticalArrangement = Arrangement.spacedBy(GRID_SPACING),
-        ) {
-            when (totalItems) {
-                0 -> Unit
-                1 -> SingleItemLayout(
-                    eventId = eventId,
-                    item = content.items[0],
-                    onClick = { onGalleryItemClick(0) },
-                    onLongClick = onLongClick,
-                )
-                2 -> TwoItemLayout(
-                    eventId = eventId,
-                    items = content.items,
-                    onItemClick = onGalleryItemClick,
-                    onLongClick = onLongClick,
-                )
-                3 -> ThreeItemLayout(
-                    eventId = eventId,
-                    items = content.items,
-                    onItemClick = onGalleryItemClick,
-                    onLongClick = onLongClick,
-                )
-                else -> FourPlusItemLayout(
-                    eventId = eventId,
-                    items = content.items,
-                    showOverflow = showOverflow,
-                    overflowCount = overflowCount,
-                    onItemClick = onGalleryItemClick,
-                    onLongClick = onLongClick,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SingleItemLayout(
-    eventId: EventId?,
-    item: GalleryItem,
-    onClick: () -> Unit,
-    onLongClick: (() -> Unit)?,
-) {
-    GalleryItemCell(
-        eventId = eventId,
-        item = item,
-        isLast = false,
-        remainingCount = 0,
-        onClick = onClick,
-        onLongClick = onLongClick,
-        modifier = Modifier
-            .width(GALLERY_WIDTH)
-            .height(SINGLE_IMAGE_HEIGHT),
-    )
-}
-
-@Composable
-private fun TwoItemLayout(
-    eventId: EventId?,
-    items: ImmutableList<GalleryItem>,
-    onItemClick: (Int) -> Unit,
-    onLongClick: (() -> Unit)?,
-) {
+    val shownItems = minOf(totalItems, MAX_TILES)
+    val overflowCount = totalItems - shownItems
+    val rows = remember(shownItems) { galleryRows(shownItems) }
     Column(
-        modifier = Modifier.width(GALLERY_WIDTH),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(GROUP_CORNER_RADIUS)),
         verticalArrangement = Arrangement.spacedBy(GRID_SPACING),
     ) {
-        items.forEachIndexed { index, item ->
-            GalleryItemCell(
-                eventId = eventId,
-                item = item,
-                isLast = false,
-                remainingCount = 0,
-                onClick = { onItemClick(index) },
-                onLongClick = onLongClick,
+        rows.forEach { row ->
+            val aspectRatios = row.map { content.items[it].aspectRatio() }
+            // A row as wide as the bubble, as tall as its items need to keep their shapes.
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(TWO_IMAGE_ROW_HEIGHT),
-            )
-        }
-    }
-}
-
-@Composable
-private fun ThreeItemLayout(
-    eventId: EventId?,
-    items: ImmutableList<GalleryItem>,
-    onItemClick: (Int) -> Unit,
-    onLongClick: (() -> Unit)?,
-) {
-    Column(
-        modifier = Modifier.width(GALLERY_WIDTH),
-        verticalArrangement = Arrangement.spacedBy(GRID_SPACING),
-    ) {
-        GalleryItemCell(
-            eventId = eventId,
-            item = items[0],
-            isLast = false,
-            remainingCount = 0,
-            onClick = { onItemClick(0) },
-            onLongClick = onLongClick,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(SINGLE_IMAGE_HEIGHT),
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(GRID_SPACING),
-        ) {
-            for (it in 1..2) {
-                GalleryItemCell(
-                    eventId = eventId,
-                    item = items[it],
-                    isLast = false,
-                    remainingCount = 0,
-                    onClick = { onItemClick(it) },
-                    onLongClick = onLongClick,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(TWO_IMAGE_ROW_HEIGHT),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun FourPlusItemLayout(
-    eventId: EventId?,
-    items: ImmutableList<GalleryItem>,
-    showOverflow: Boolean,
-    overflowCount: Int,
-    onItemClick: (Int) -> Unit,
-    onLongClick: (() -> Unit)?,
-) {
-    Column(
-        modifier = Modifier.width(GALLERY_WIDTH),
-        verticalArrangement = Arrangement.spacedBy(GRID_SPACING),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(GRID_SPACING),
-        ) {
-            for (it in 0..1) {
-                GalleryItemCell(
-                    eventId = eventId,
-                    item = items[it],
-                    isLast = false,
-                    remainingCount = 0,
-                    onClick = { onItemClick(it) },
-                    onLongClick = onLongClick,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(TWO_IMAGE_ROW_HEIGHT),
-                )
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(GRID_SPACING),
-        ) {
-            val bottomRowItems = if (showOverflow) 3 else minOf(items.size - 2, 3)
-            val bottomRowHeight = if (bottomRowItems == 3) THREE_IMAGE_ROW_HEIGHT else TWO_IMAGE_ROW_HEIGHT
-            for (i in 0 until bottomRowItems) {
-                val itemIndex = 2 + i
-                if (itemIndex < items.size) {
-                    val isOverflowItem = showOverflow && i == bottomRowItems - 1
+                    .aspectRatio(aspectRatios.sum().coerceAtLeast(MIN_ROW_ASPECT_RATIO)),
+                horizontalArrangement = Arrangement.spacedBy(GRID_SPACING),
+            ) {
+                row.forEachIndexed { indexInRow, itemIndex ->
+                    val isOverflowItem = overflowCount > 0 && itemIndex == shownItems - 1
                     GalleryItemCell(
                         eventId = eventId,
-                        item = items[itemIndex],
+                        item = content.items[itemIndex],
                         isLast = isOverflowItem,
                         remainingCount = if (isOverflowItem) overflowCount else 0,
-                        onClick = { onItemClick(itemIndex) },
+                        onClick = { onGalleryItemClick(itemIndex) },
                         onLongClick = onLongClick,
                         modifier = Modifier
-                            .weight(1f)
-                            .height(bottomRowHeight),
+                            .weight(aspectRatios[indexInRow])
+                            .fillMaxHeight(),
                     )
                 }
             }
         }
     }
+}
+
+/** Splits the items into rows of [MAX_ROW_SIZE], with the remainder as a first row: 4 items are 1 + 3, 5 are 2 + 3. */
+private fun galleryRows(count: Int): List<List<Int>> {
+    val firstRowSize = count % MAX_ROW_SIZE
+    val rowSizes = listOfNotNull(firstRowSize.takeIf { it > 0 }) + List(count / MAX_ROW_SIZE) { MAX_ROW_SIZE }
+    var next = 0
+    return rowSizes.map { size -> List(size) { next++ } }
+}
+
+private fun GalleryItem.aspectRatio(): Float {
+    val w = width ?: thumbnailWidth
+    val h = height ?: thumbnailHeight
+    val ratio = if (w != null && h != null && w > 0 && h > 0) w.toFloat() / h else 1f
+    return ratio.coerceIn(MIN_ITEM_ASPECT_RATIO, MAX_ITEM_ASPECT_RATIO)
 }
 
 @Composable

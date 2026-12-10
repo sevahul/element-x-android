@@ -362,7 +362,8 @@ class TimelineItemContentMessageFactory(
                         is GalleryItemType.Other -> null
                     }
                 }
-                val hasPreviews = galleryItems.any { it.thumbnailSource != null }
+                // An image is its own preview: Telegram albums bridged by mautrix carry no thumbnails.
+                val hasPreviews = galleryItems.any { it.thumbnailSource != null || it.type == GalleryItem.Type.Image }
                 val isOnlyVisualMedia = galleryItems.all { item ->
                     item.type.isVisualMedia()
                 }
