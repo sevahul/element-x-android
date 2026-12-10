@@ -1,0 +1,97 @@
+/*
+ * Copyright (c) 2026 Vsevolod Hulchuk.
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
+ * Please see LICENSE files in the repository root for full details.
+ */
+
+package io.element.android.features.home.impl.update
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import io.element.android.compound.theme.ElementTheme
+import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.features.home.impl.R
+import io.element.android.libraries.designsystem.theme.components.Button
+import io.element.android.libraries.designsystem.theme.components.ButtonSize
+import io.element.android.libraries.designsystem.theme.components.IconSource
+import io.element.android.libraries.designsystem.theme.components.ModalBottomSheet
+import io.element.android.libraries.designsystem.theme.components.Text
+
+/** Like Telegram's "Update Telegram" button at the bottom of the chat list. */
+@Composable
+internal fun UpdateAppButton(
+    release: AppRelease,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    Button(
+        text = stringResource(R.string.screen_roomlist_update_app),
+        leadingIcon = IconSource.Vector(CompoundIcons.Download()),
+        size = ButtonSize.Medium,
+        onClick = { context.openUpdate(release) },
+        modifier = modifier,
+    )
+}
+
+/** What changed in the version that was just installed, shown once. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun WhatsNewBottomSheet(
+    release: AppRelease,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        scrollable = true,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Text(
+            text = stringResource(R.string.screen_roomlist_whats_new),
+            style = ElementTheme.typography.fontHeadingSmMedium,
+            color = ElementTheme.colors.textPrimary,
+            modifier = Modifier.padding(horizontal = 24.dp),
+        )
+        Text(
+            text = release.tag,
+            style = ElementTheme.typography.fontBodySmRegular,
+            color = ElementTheme.colors.textSecondary,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+        )
+        Text(
+            text = release.notes.lines().joinToString("\n") { it.replaceFirst(Regex("^- "), "• ") }.trim(),
+            style = ElementTheme.typography.fontBodyMdRegular,
+            color = ElementTheme.colors.textPrimary,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+        )
+        Button(
+            text = stringResource(R.string.screen_roomlist_whats_new_ok),
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
+        )
+    }
+}
+
+// Obtainium installs the update and keeps tracking it; without it, the release page has the APK.
+private fun Context.openUpdate(release: AppRelease) {
+    val obtainium = OBTAINIUM_PACKAGES.firstNotNullOfOrNull { packageManager.getLaunchIntentForPackage(it) }
+    val intent = obtainium ?: Intent(Intent.ACTION_VIEW, release.url.toUri())
+    try {
+        startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    } catch (_: ActivityNotFoundException) {
+        startActivity(Intent(Intent.ACTION_VIEW, release.url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}
+
+private val OBTAINIUM_PACKAGES = listOf("dev.imranr.obtainium", "dev.imranr.obtainium.fdroid")

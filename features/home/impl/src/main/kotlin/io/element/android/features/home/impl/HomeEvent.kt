@@ -12,4 +12,5 @@ sealed interface HomeEvent {
     data class SelectHomeNavigationBarItem(val item: HomeNavigationBarItem) : HomeEvent
     data object DismissMultiAccountAnnouncement : HomeEvent
     data object DismissSwipeAvatarAnnouncement : HomeEvent
+    data object DismissWhatsNew : HomeEvent
 }

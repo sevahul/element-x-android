@@ -10,4 +10,7 @@
     <string name="screen_roomlist_sync_connecting">Connecting…</string>
     <string name="screen_roomlist_sync_offline">Waiting for network…</string>
     <string name="screen_roomlist_sync_last_message">Last message %1$s</string>
+    <string name="screen_roomlist_update_app">Update app</string>
+    <string name="screen_roomlist_whats_new">What\'s new</string>
+    <string name="screen_roomlist_whats_new_ok">Got it</string>
 </resources>

@@ -11,6 +11,7 @@ package io.element.android.features.home.impl
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -28,6 +29,7 @@ import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -54,7 +56,10 @@ import io.element.android.features.home.impl.spacefilters.SpaceFiltersEvent
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersView
 import io.element.android.features.home.impl.spaces.HomeSpacesView
+import io.element.android.features.home.impl.update.UpdateAppButton
+import io.element.android.features.home.impl.update.WhatsNewBottomSheet
 import io.element.android.libraries.androidutils.throttler.FirstThrottler
+import io.element.android.libraries.designsystem.components.button.BackButton
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.FloatingActionButton
@@ -62,7 +67,6 @@ import io.element.android.libraries.designsystem.theme.components.HorizontalFloa
 import io.element.android.libraries.designsystem.theme.components.HorizontalFloatingToolbarItem
 import io.element.android.libraries.designsystem.theme.components.HorizontalFloatingToolbarSeparator
 import io.element.android.libraries.designsystem.theme.components.Icon
-import io.element.android.libraries.designsystem.components.button.BackButton
 import io.element.android.libraries.designsystem.theme.components.Scaffold
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
 import io.element.android.libraries.designsystem.utils.lazyColumnContentPadding
@@ -113,6 +117,14 @@ fun HomeView(
                 canReportRoom = state.canReportRoom,
                 eventSink = state.eventSink,
                 onDeclineAndBlockClick = onDeclineInviteAndBlockUser,
+            )
+        }
+
+        val whatsNew = homeState.appUpdates.whatsNew
+        if (whatsNew != null && !homeState.showMultiAccountAnnouncement) {
+            WhatsNewBottomSheet(
+                release = whatsNew,
+                onDismiss = { homeState.eventSink(HomeEvent.DismissWhatsNew) },
             )
         }
 
@@ -245,6 +257,11 @@ private fun HomeScaffold(
         },
         floatingActionButton = {
             val coroutineScope = rememberCoroutineScope()
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            val availableUpdate = state.appUpdates.available
+            if (availableUpdate != null && state.currentHomeNavigationBarItem == HomeNavigationBarItem.Chats) {
+                UpdateAppButton(release = availableUpdate, modifier = Modifier.padding(bottom = 12.dp))
+            }
             HomeBottomBar(
                 // The Scaffold uses top-only insets so the scrollable content can go edge-to-edge behind the
                 // navigation bar, so the floating toolbar has to apply the bottom inset itself to avoid overlapping it.
@@ -281,6 +298,7 @@ private fun HomeScaffold(
                 },
                 totalUnreadCount = state.totalUnreadCount.toInt(),
             )
+            }
         },
         floatingActionButtonPosition = FabPosition.Center,
         contentWindowInsets = scaffoldScrollableContentInsets,

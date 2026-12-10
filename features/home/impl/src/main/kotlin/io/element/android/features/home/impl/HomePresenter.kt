@@ -23,6 +23,7 @@ import io.element.android.features.announcement.api.Announcement
 import io.element.android.features.announcement.api.AnnouncementService
 import io.element.android.features.home.impl.roomlist.RoomListState
 import io.element.android.features.home.impl.spaces.HomeSpacesState
+import io.element.android.features.home.impl.update.AppUpdateChecker
 import io.element.android.features.rageshake.api.RageshakeFeatureAvailability
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
@@ -54,6 +55,7 @@ class HomePresenter(
     private val featureFlagService: FeatureFlagService,
     @AppCoroutineScope
     private val appCoroutineScope: CoroutineScope,
+    private val appUpdateChecker: AppUpdateChecker,
 ) : Presenter<HomeState> {
     private val currentUserWithNeighborsBuilder = CurrentUserWithNeighborsBuilder()
 
@@ -107,6 +109,10 @@ class HomePresenter(
             // Force a refresh of the profile
             client.getUserProfile()
         }
+        LaunchedEffect(Unit) {
+            appUpdateChecker.check()
+        }
+        val appUpdates by appUpdateChecker.updatesFlow.collectAsState()
         // Avatar indicator
         val showAvatarIndicator by indicatorService.showRoomListTopBarIndicator()
 
@@ -122,6 +128,7 @@ class HomePresenter(
                 HomeEvent.DismissMultiAccountAnnouncement -> coroutineScope.launch {
                     announcementService.onAnnouncementDismissed(Announcement.MultiAccount)
                 }
+                HomeEvent.DismissWhatsNew -> appUpdateChecker.dismissWhatsNew()
             }
         }
 
@@ -138,6 +145,7 @@ class HomePresenter(
             showMultiAccountAnnouncement = showMultiAccountAnnouncement,
             totalUnreadCount = (totalUnreadCount - roomListState.archivedNotificationCount).coerceAtLeast(0),
             eventSink = ::handleEvent,
+            appUpdates = appUpdates,
         )
     }
 }

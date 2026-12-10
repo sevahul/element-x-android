@@ -1,0 +1,106 @@
+/*
+ * Copyright (c) 2026 Vsevolod Hulchuk.
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
+ * Please see LICENSE files in the repository root for full details.
+ */
+
+package io.element.android.features.home.impl.update
+
+import android.content.Context
+import androidx.core.content.edit
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import io.element.android.libraries.core.coroutine.CoroutineDispatchers
+import io.element.android.libraries.core.meta.BuildMeta
+import io.element.android.libraries.di.annotations.ApplicationContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONArray
+import timber.log.Timber
+import kotlin.time.Duration.Companion.hours
+
+/** A release of the app on GitHub, as built by seva-pc's release script. */
+data class AppRelease(
+    val tag: String,
+    val notes: String,
+    val url: String,
+)
+
+/**
+ * @param available a newer release than the installed one, to offer like Telegram's "Update Telegram" button.
+ * @param whatsNew the installed release, while its notes haven't been shown since it was installed.
+ */
+data class AppUpdates(
+    val available: AppRelease? = null,
+    val whatsNew: AppRelease? = null,
+)
+
+/**
+ * Checks the GitHub releases Obtainium installs this build from, so it's clear when an update is out
+ * and what changed once it's installed. Only for the Obtainium build: store builds update through the store.
+ */
+@SingleIn(AppScope::class)
+@Inject
+class AppUpdateChecker(
+    private val okHttpClient: OkHttpClient,
+    private val buildMeta: BuildMeta,
+    private val dispatchers: CoroutineDispatchers,
+    @ApplicationContext context: Context,
+) {
+    private val prefs = context.getSharedPreferences("app_updates", Context.MODE_PRIVATE)
+    private val updates = MutableStateFlow(AppUpdates())
+    val updatesFlow: StateFlow<AppUpdates> = updates.asStateFlow()
+    private var lastCheck = 0L
+
+    suspend fun check() {
+        if (!buildMeta.applicationId.endsWith(".nightly")) return
+        if (System.currentTimeMillis() - lastCheck < 1.hours.inWholeMilliseconds) return
+        lastCheck = System.currentTimeMillis()
+        val releases = runCatching { fetchReleases() }
+            .onFailure { Timber.w(it, "Failed to check for app updates") }
+            .getOrNull() ?: return
+        val installedIndex = releases.indexOfFirst { it.isBuildOf(buildMeta.gitRevision) }
+        // Releases are newest first: an update is anything newer than the installed one.
+        val available = releases.firstOrNull()?.takeIf { installedIndex != 0 }
+        val installed = releases.getOrNull(installedIndex)
+        val whatsNew = installed?.takeIf { prefs.getString(KEY_SEEN_REVISION, null) != buildMeta.gitRevision }
+        updates.update { AppUpdates(available = available, whatsNew = whatsNew) }
+    }
+
+    fun dismissWhatsNew() {
+        prefs.edit { putString(KEY_SEEN_REVISION, buildMeta.gitRevision) }
+        updates.update { it.copy(whatsNew = null) }
+    }
+
+    private suspend fun fetchReleases(): List<AppRelease> = withContext(dispatchers.io) {
+        val request = Request.Builder()
+            .url("https://api.github.com/repos/$RELEASES_REPO/releases?per_page=20")
+            .header("Accept", "application/vnd.github+json")
+            .build()
+        okHttpClient.newCall(request).execute().use { response ->
+            check(response.isSuccessful) { "HTTP ${response.code}" }
+            val json = JSONArray(response.body.string())
+            (0 until json.length()).map { json.getJSONObject(it) }
+                .filterNot { it.optBoolean("draft") || it.optBoolean("prerelease") }
+                .map { AppRelease(tag = it.getString("tag_name"), notes = it.optString("body"), url = it.getString("html_url")) }
+        }
+    }
+
+    // Tags end with the commit they were built from: seva-20261210-1223-2e7eb483f3.
+    private fun AppRelease.isBuildOf(revision: String): Boolean {
+        val sha = tag.substringAfterLast('-').takeIf { it.length >= 7 && it.all { c -> c in '0'..'9' || c in 'a'..'f' } }
+        return sha != null && (sha.startsWith(revision) || revision.startsWith(sha))
+    }
+
+    private companion object {
+        const val RELEASES_REPO = "sevahul/element-x-android"
+        const val KEY_SEEN_REVISION = "seen_revision"
+    }
+}

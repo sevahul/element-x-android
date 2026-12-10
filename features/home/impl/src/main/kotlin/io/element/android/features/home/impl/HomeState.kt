@@ -11,6 +11,7 @@ package io.element.android.features.home.impl
 import io.element.android.features.home.impl.roomlist.RoomListState
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
 import io.element.android.features.home.impl.spaces.HomeSpacesState
+import io.element.android.features.home.impl.update.AppUpdates
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarMessage
 import io.element.android.libraries.matrix.api.user.MatrixUser
 import kotlinx.collections.immutable.ImmutableList
@@ -31,6 +32,7 @@ data class HomeState(
     val showMultiAccountAnnouncement: Boolean,
     val totalUnreadCount: Long,
     val eventSink: (HomeEvent) -> Unit,
+    val appUpdates: AppUpdates = AppUpdates(),
 ) {
     val isBackHandlerEnabled = currentHomeNavigationBarItem != HomeNavigationBarItem.Chats ||
         roomListState.spaceFiltersState is SpaceFiltersState.Selected ||
