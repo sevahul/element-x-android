@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="screen_room_timeline_transcribe">Transcribe</string>
+    <string name="screen_room_timeline_transcribing">Transcribing…</string>
+    <string name="screen_room_timeline_transcription_failed">Couldn\'t transcribe this message</string>
+</resources>

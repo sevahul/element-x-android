@@ -40,6 +40,7 @@ import io.element.android.features.messages.impl.timeline.model.event.TimelineIt
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemStateContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemTextBasedContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemUnknownContent
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVoiceContent
 import io.element.android.features.messages.impl.timeline.model.event.canBeCopied
 import io.element.android.features.messages.impl.timeline.model.event.canBeForwarded
 import io.element.android.features.messages.impl.timeline.model.event.canReact
@@ -232,6 +233,9 @@ class DefaultActionListPresenter(
                 } else {
                     add(TimelineItemAction.Pin)
                 }
+            }
+            if (timelineItem.isRemote && timelineItem.content is TimelineItemVoiceContent) {
+                add(TimelineItemAction.Transcribe)
             }
             if (timelineItem.content.canBeCopied()) {
                 add(TimelineItemAction.CopyText)

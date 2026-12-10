@@ -10,6 +10,7 @@ package io.element.android.features.messages.impl.timeline.components.event
 
 import android.text.SpannedString
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LocalContentColor
@@ -17,6 +18,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -55,6 +57,8 @@ import io.element.android.features.messages.impl.timeline.model.event.ensureActi
 import io.element.android.features.messages.impl.timeline.model.event.formattedCaptionOrNull
 import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionEvent
 import io.element.android.features.messages.impl.timeline.protection.TimelineProtectionState
+import io.element.android.features.messages.impl.voicemessages.transcription.LocalVoiceTranscriptions
+import io.element.android.features.messages.impl.voicemessages.transcription.VoiceTranscriptionView
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.designsystem.components.EqualWidthColumn
 import io.element.android.libraries.htmlrenderer.api.DocumentNode
@@ -235,12 +239,20 @@ fun TimelineItemEventContentView(
                 )
                 is TimelineItemVoiceContent -> {
                     val presenter: Presenter<VoiceMessageState> = presenterFactories.rememberPresenter(content)
-                    TimelineItemVoiceView(
-                        state = presenter.present(),
-                        content = content,
-                        onContentLayoutChange = calculatedOnContentLayoutChange,
-                        contentValidationValue = overallValidationState,
-                    )
+                    val transcriptions = LocalVoiceTranscriptions.current?.collectAsState()
+                    val transcription = eventId?.let { transcriptions?.value?.get(it) }
+                    Column {
+                        TimelineItemVoiceView(
+                            state = presenter.present(),
+                            content = content,
+                            // With a transcription below, the timestamp goes under it rather than next to the waveform.
+                            onContentLayoutChange = if (transcription == null) calculatedOnContentLayoutChange else { _ -> },
+                            contentValidationValue = overallValidationState,
+                        )
+                        if (transcription != null) {
+                            VoiceTranscriptionView(transcription)
+                        }
+                    }
                 }
                 is TimelineItemRtcNotificationContent -> error("This shouldn't be rendered as the content of a bubble")
             }
