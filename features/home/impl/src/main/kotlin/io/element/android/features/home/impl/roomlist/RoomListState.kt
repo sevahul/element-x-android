@@ -35,6 +35,8 @@ data class RoomListState(
     val hideInvitesAvatars: Boolean,
     val canReportRoom: Boolean,
     val isShowingArchive: Boolean = false,
+    /** Notifications in archived chats, which the Chats tab badge leaves out, like Telegram. */
+    val archivedNotificationCount: Long = 0,
     val eventSink: (RoomListEvent) -> Unit,
 ) {
     val displayFilters = contentState is RoomListContentState.Rooms && !isShowingArchive
@@ -89,6 +91,12 @@ sealed interface RoomListContentState {
  */
 @Immutable
 data class ArchivedChatsSummary(
-    val names: ImmutableList<String>,
+    val chats: ImmutableList<ArchivedChat>,
     val unreadCount: Int,
+)
+
+@Immutable
+data class ArchivedChat(
+    val name: String,
+    val isUnread: Boolean,
 )

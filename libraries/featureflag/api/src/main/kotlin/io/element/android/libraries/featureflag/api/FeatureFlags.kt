@@ -63,6 +63,14 @@ enum class FeatureFlags(
         // False so it's displayed in the developer options screen
         isFinished = false,
     ),
+    PinFavorites(
+        key = "feature.seva.pin_favorites",
+        title = "Pin favourites to the top",
+        description = "Show favourite chats above all other chats in the chat list, like pinned chats in Telegram.",
+        defaultValue = { true },
+        isFinished = false,
+        isInLabs = true,
+    ),
     Threads(
         key = "feature.thread_timeline",
         title = "Threads",

@@ -54,6 +54,7 @@ import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.encryption.RecoveryState
 import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
+import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import io.element.android.libraries.matrix.ui.safety.rememberHideInvitesAvatar
 import io.element.android.libraries.push.api.battery.BatteryOptimizationState
 import io.element.android.libraries.sessionstorage.api.SessionStore
@@ -113,6 +114,7 @@ class RoomListPresenter(
         }
 
         var isShowingArchive by rememberSaveable { mutableStateOf(false) }
+        val archivedRooms by remember { roomListDataSource.archivedRoomsFlow }.collectAsState(emptyList())
 
         var securityBannerDismissed by rememberSaveable { mutableStateOf(false) }
         val showNewNotificationSoundBanner by remember {
@@ -183,7 +185,15 @@ class RoomListPresenter(
             }
         }
 
-        LaunchedEffect(filtersState.filterSelectionStates, spaceFiltersState.selectedFilter(), isShowingArchive) {
+        val isPinFavoritesEnabled by remember {
+            featureFlagService.isFeatureEnabledFlow(FeatureFlags.PinFavorites)
+        }.collectAsState(initial = true)
+        // The plain chat list, like Telegram's main list: the "Archived chats" row and the pinned chats go on top.
+        val isPlainChatList = !isShowingArchive &&
+            !filtersState.hasAnyFilterSelected &&
+            spaceFiltersState.selectedFilter() == null
+
+        LaunchedEffect(filtersState.filterSelectionStates, spaceFiltersState.selectedFilter(), isShowingArchive, isPinFavoritesEnabled) {
             val allFilters = if (isShowingArchive) {
                 // Like in Telegram, the archive is a plain list of every archived chat.
                 RoomListFilter.LowPriority
@@ -192,7 +202,7 @@ class RoomListPresenter(
                 val selectedSpaceFilter = spaceFiltersState.selectedFilter().into()
                 RoomListFilter.All(selectedFilters + listOfNotNull(selectedSpaceFilter) + RoomListFilter.NonLowPriority)
             }
-            roomListDataSource.updateFilter(allFilters)
+            roomListDataSource.updateFilter(allFilters, pinFavorites = isPlainChatList && isPinFavoritesEnabled)
         }
 
         val canReportRoom by produceState(false) { value = client.canReportRoom() }
@@ -206,9 +216,8 @@ class RoomListPresenter(
             showSwipeAvatarBanner,
             showUnreadCount,
             showAllActivity,
-            showArchivedChatsRow = !isShowingArchive &&
-                !filtersState.hasAnyFilterSelected &&
-                spaceFiltersState.selectedFilter() == null,
+            archivedRooms = archivedRooms,
+            showArchivedChatsRow = isPlainChatList,
         )
 
         return RoomListState(
@@ -224,6 +233,10 @@ class RoomListPresenter(
             hideInvitesAvatars = hideInvitesAvatar,
             canReportRoom = canReportRoom,
             isShowingArchive = isShowingArchive,
+            // Same per-room count as the SDK's total unread notifications, so it can be subtracted from it.
+            archivedNotificationCount = archivedRooms.sumOf { room ->
+                room.info.numUnreadNotifications.coerceAtLeast(if (room.info.isMarkedUnread) 1 else 0)
+            },
             eventSink = ::handleEvent,
         )
     }
@@ -270,13 +283,17 @@ class RoomListPresenter(
         showSwipeAvatarBanner: Boolean,
         showUnreadCount: Boolean,
         showAllActivity: Boolean,
+        archivedRooms: List<RoomSummary>,
         showArchivedChatsRow: Boolean,
     ): RoomListContentState {
-        val archivedRooms by remember { roomListDataSource.archivedRoomsFlow }.collectAsState(emptyList())
         val archivedChats = archivedRooms.takeIf { showArchivedChatsRow && it.isNotEmpty() }?.let { rooms ->
+            val isUnread = { room: RoomSummary -> room.info.numUnreadMessages > 0 || room.info.isMarkedUnread }
             ArchivedChatsSummary(
-                names = rooms.take(ARCHIVED_NAMES_SHOWN).map { it.info.name.orEmpty() }.toImmutableList(),
-                unreadCount = rooms.count { it.info.numUnreadMessages > 0 || it.info.isMarkedUnread },
+                chats = rooms.take(ARCHIVED_NAMES_SHOWN)
+                    .filter { !it.info.name.isNullOrBlank() }
+                    .map { ArchivedChat(name = it.info.name.orEmpty(), isUnread = isUnread(it)) }
+                    .toImmutableList(),
+                unreadCount = rooms.count(isUnread),
             )
         }
         val roomSummaries by produceState(initialValue = AsyncData.Loading()) {
@@ -285,7 +302,8 @@ class RoomListPresenter(
         val loadingState by roomListDataSource.loadingState.collectAsState()
         val showEmpty by remember {
             derivedStateOf {
-                (loadingState as? RoomList.LoadingState.Loaded)?.numberOfRooms == 0
+                // When every room is pinned, the main list is empty but the pinned rooms are still displayed.
+                (loadingState as? RoomList.LoadingState.Loaded)?.numberOfRooms == 0 && roomSummaries.dataOrNull().isNullOrEmpty()
             }
         }
         val showSkeleton by remember {

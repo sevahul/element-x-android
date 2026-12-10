@@ -136,7 +136,7 @@ class HomePresenter(
             snackbarMessage = snackbarMessage,
             canReportBug = canReportBug,
             showMultiAccountAnnouncement = showMultiAccountAnnouncement,
-            totalUnreadCount = totalUnreadCount,
+            totalUnreadCount = (totalUnreadCount - roomListState.archivedNotificationCount).coerceAtLeast(0),
             eventSink = ::handleEvent,
         )
     }

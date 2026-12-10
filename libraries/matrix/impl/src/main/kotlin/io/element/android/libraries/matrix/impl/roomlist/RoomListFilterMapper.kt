@@ -18,6 +18,7 @@ import org.matrix.rustcomponents.sdk.RoomListEntriesDynamicFilterKind.Identifier
 import org.matrix.rustcomponents.sdk.RoomListEntriesDynamicFilterKind.Invite
 import org.matrix.rustcomponents.sdk.RoomListEntriesDynamicFilterKind.Joined
 import org.matrix.rustcomponents.sdk.RoomListEntriesDynamicFilterKind.LowPriority
+import org.matrix.rustcomponents.sdk.RoomListEntriesDynamicFilterKind.NonFavorite
 import org.matrix.rustcomponents.sdk.RoomListEntriesDynamicFilterKind.NonLowPriority
 import org.matrix.rustcomponents.sdk.RoomListEntriesDynamicFilterKind.NonLeft
 import org.matrix.rustcomponents.sdk.RoomListEntriesDynamicFilterKind.NonSpace
@@ -73,6 +74,7 @@ internal object RoomListFilterMapper {
             RoomListFilter.Favorite -> Favourite
             RoomListFilter.LowPriority -> LowPriority
             RoomListFilter.NonLowPriority -> NonLowPriority
+            RoomListFilter.NonFavorite -> NonFavorite
             RoomListFilter.Unread -> ReadReceipts(RoomListFilterReadReceipts.NOTIFICATIONS)
             RoomListFilter.Mentions -> ReadReceipts(RoomListFilterReadReceipts.MENTIONS)
             is RoomListFilter.NormalizedMatchRoomName -> NormalizedMatchRoomName(

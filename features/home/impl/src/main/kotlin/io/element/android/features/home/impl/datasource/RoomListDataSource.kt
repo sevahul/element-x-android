@@ -34,6 +34,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
@@ -51,6 +53,9 @@ private const val PAGINATION_THRESHOLD = 3 * PAGE_SIZE
 
 // Large enough to hold every archived room, so the "Archived chats" row can count the unread ones.
 private const val ARCHIVED_PAGE_SIZE = 1000
+
+// Large enough to hold every favourite room, so they can all be pinned above the other rooms.
+private const val PINNED_PAGE_SIZE = 1000
 
 @Inject
 @SingleIn(SessionScope::class)
@@ -79,7 +84,14 @@ class RoomListDataSource(
         source = RoomList.Source.All,
         coroutineScope = sessionCoroutineScope
     )
+    private val pinnedRoomList = roomListService.createRoomList(
+        pageSize = PINNED_PAGE_SIZE,
+        source = RoomList.Source.All,
+        coroutineScope = sessionCoroutineScope
+    )
     private val _roomSummariesFlow = MutableSharedFlow<ImmutableList<RoomListRoomSummary>>(replay = 1)
+    private val pinnedSummariesFlow = MutableStateFlow<List<RoomListRoomSummary>>(emptyList())
+    private val isPinningFavorites = MutableStateFlow(false)
 
     private val lock = Mutex()
     private val diffCache = MutableListDiffCache<RoomListRoomSummary>()
@@ -87,7 +99,21 @@ class RoomListDataSource(
         old?.roomId == new?.roomId
     }
 
-    val roomSummariesFlow: Flow<ImmutableList<RoomListRoomSummary>> = _roomSummariesFlow
+    /**
+     * The rooms to display, with the favourites first when they are pinned, like pinned chats in Telegram.
+     */
+    val roomSummariesFlow: Flow<ImmutableList<RoomListRoomSummary>> = combine(
+        _roomSummariesFlow,
+        pinnedSummariesFlow,
+        isPinningFavorites,
+    ) { rooms, pinnedRooms, isPinningFavorites ->
+        if (isPinningFavorites && pinnedRooms.isNotEmpty()) {
+            // A room can briefly be in both lists while the filters are being updated.
+            (pinnedRooms + rooms).distinctBy { it.roomId }.toImmutableList()
+        } else {
+            rooms
+        }
+    }
 
     val loadingState = roomList.loadingState
 
@@ -100,17 +126,35 @@ class RoomListDataSource(
         archivedRoomList.updateFilter(RoomListFilter.LowPriority)
     }
 
-    fun launchIn(coroutineScope: CoroutineScope): Job {
-        return roomList
+    fun launchIn(coroutineScope: CoroutineScope): Job = coroutineScope.launch {
+        roomList
             .summaries
             .onEach { roomSummaries ->
                 replaceWith(roomSummaries)
             }
-            .launchIn(coroutineScope)
+            .launchIn(this)
+        pinnedRoomList
+            .summaries
+            .onEach { roomSummaries ->
+                pinnedSummariesFlow.value = withContext(coroutineDispatchers.computation) {
+                    roomSummaries.map(roomListRoomSummaryFactory::create)
+                }
+            }
+            .launchIn(this)
     }
 
-    suspend fun updateFilter(filter: RoomListFilter) {
-        roomList.updateFilter(filter)
+    /**
+     * @param pinFavorites whether the favourite rooms matching [filter] should be displayed above the other ones.
+     */
+    suspend fun updateFilter(filter: RoomListFilter, pinFavorites: Boolean = false) {
+        if (pinFavorites) {
+            pinnedRoomList.updateFilter(RoomListFilter.All(listOf(filter, RoomListFilter.Favorite)))
+            roomList.updateFilter(RoomListFilter.All(listOf(filter, RoomListFilter.NonFavorite)))
+        } else {
+            pinnedRoomList.updateFilter(RoomListFilter.None)
+            roomList.updateFilter(filter)
+        }
+        isPinningFavorites.value = pinFavorites
     }
 
     suspend fun updateVisibleRange(visibleRange: IntRange) = coroutineScope {
@@ -147,6 +191,7 @@ class RoomListDataSource(
             .debounce(0.5.seconds)
             .onEach {
                 roomList.rebuildSummaries()
+                pinnedRoomList.rebuildSummaries()
             }
             .launchIn(sessionCoroutineScope)
     }
@@ -158,6 +203,7 @@ class RoomListDataSource(
                     is DateTimeObserver.Event.TimeZoneChanged -> rebuildAllRoomSummaries()
                     is DateTimeObserver.Event.DateChanged -> rebuildAllRoomSummaries()
                 }
+                pinnedRoomList.rebuildSummaries()
             }
             .launchIn(sessionCoroutineScope)
     }

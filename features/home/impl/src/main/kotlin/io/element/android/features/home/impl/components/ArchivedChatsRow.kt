@@ -22,11 +22,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.home.impl.R
+import io.element.android.features.home.impl.roomlist.ArchivedChat
 import io.element.android.features.home.impl.roomlist.ArchivedChatsSummary
 import io.element.android.libraries.designsystem.atomic.atoms.UnreadIndicatorAtom
 import io.element.android.libraries.designsystem.preview.ElementPreview
@@ -37,7 +42,7 @@ import kotlinx.collections.immutable.persistentListOf
 
 /**
  * The "Archived chats" entry at the top of the room list, like in Telegram.
- * It shows the names of the most recent archived chats and how many of them are unread.
+ * It shows the names of the most recent archived chats, unread ones in bold, and how many of them are unread.
  */
 @Composable
 internal fun ArchivedChatsRow(
@@ -73,8 +78,19 @@ internal fun ArchivedChatsRow(
                 color = ElementTheme.colors.textPrimary,
                 maxLines = 1,
             )
+            // Like Telegram: the names of unread chats stand out.
+            val unreadColor = ElementTheme.colors.textPrimary
             Text(
-                text = summary.names.filter { it.isNotBlank() }.joinToString(", "),
+                text = buildAnnotatedString {
+                    summary.chats.forEachIndexed { index, chat ->
+                        if (index > 0) append(", ")
+                        if (chat.isUnread) {
+                            withStyle(SpanStyle(color = unreadColor, fontWeight = FontWeight.SemiBold)) { append(chat.name) }
+                        } else {
+                            append(chat.name)
+                        }
+                    }
+                },
                 style = ElementTheme.typography.fontBodyMdRegular,
                 color = ElementTheme.colors.textSecondary,
                 maxLines = 1,
@@ -96,7 +112,11 @@ internal fun ArchivedChatsRow(
 internal fun ArchivedChatsRowPreview() = ElementPreview {
     ArchivedChatsRow(
         summary = ArchivedChatsSummary(
-            names = persistentListOf("Alice", "Old project", "News channel"),
+            chats = persistentListOf(
+                ArchivedChat(name = "Alice", isUnread = true),
+                ArchivedChat(name = "Old project", isUnread = false),
+                ArchivedChat(name = "News channel", isUnread = true),
+            ),
             unreadCount = 3,
         ),
         onClick = {},
