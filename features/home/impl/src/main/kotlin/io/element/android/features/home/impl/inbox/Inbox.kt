@@ -63,4 +63,5 @@ data class InboxSummary(
 data class InboxState(
     val inboxes: ImmutableList<InboxSummary>,
     val selected: Inbox,
+    val roomInboxes: RoomInboxes? = null,
 )

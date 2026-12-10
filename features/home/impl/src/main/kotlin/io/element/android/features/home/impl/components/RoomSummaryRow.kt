@@ -8,6 +8,7 @@
 
 package io.element.android.features.home.impl.components
 
+import io.element.android.features.home.impl.inbox.InboxBadgedAvatar
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -206,18 +207,20 @@ private fun RoomSummaryScaffoldRow(
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .height(IntrinsicSize.Min),
     ) {
-        Avatar(
-            avatarData = room.avatarData,
-            avatarType = if (room.isSpace) {
-                AvatarType.Space(isTombstoned = room.isTombstoned)
-            } else {
-                AvatarType.Room(
-                    heroes = room.heroes,
-                    isTombstoned = room.isTombstoned,
-                )
-            },
-            hideImage = hideAvatarImage,
-        )
+        InboxBadgedAvatar(roomId = room.roomId, avatarSize = room.avatarData.size.dp) {
+            Avatar(
+                avatarData = room.avatarData,
+                avatarType = if (room.isSpace) {
+                    AvatarType.Space(isTombstoned = room.isTombstoned)
+                } else {
+                    AvatarType.Room(
+                        heroes = room.heroes,
+                        isTombstoned = room.isTombstoned,
+                    )
+                },
+                hideImage = hideAvatarImage,
+            )
+        }
         Spacer(modifier = Modifier.width(12.dp))
         Column(
             modifier = Modifier.fillMaxWidth(),

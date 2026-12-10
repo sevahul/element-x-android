@@ -8,6 +8,9 @@
 
 package io.element.android.features.home.impl
 
+import io.element.android.features.home.impl.inbox.LocalRoomInboxes
+import io.element.android.features.home.impl.inbox.Inbox
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -149,6 +152,8 @@ fun HomeView(
             onSwitchToAccount = onSwitchToAccount,
         )
 
+        // Search looks through every inbox: the badges tell the chats with the same name apart.
+        CompositionLocalProvider(LocalRoomInboxes provides state.inboxState?.roomInboxes) {
         if (state.globalSearchState.isEnabled) {
             GlobalSearchView(
                 state = state.globalSearchState,
@@ -168,6 +173,7 @@ fun HomeView(
                     .fillMaxSize()
                     .background(ElementTheme.colors.bgCanvasDefault)
             )
+        }
         }
 
         acceptDeclineInviteView()
@@ -321,7 +327,10 @@ private fun HomeScaffold(
                     .nestedScroll(scrollBehavior.nestedScrollConnection)
             ) {
                 when (state.currentHomeNavigationBarItem) {
-                    HomeNavigationBarItem.Chats -> {
+                    HomeNavigationBarItem.Chats -> CompositionLocalProvider(
+                        // In an inbox's own tab every chat is from that inbox: the badges only help in "All".
+                        LocalRoomInboxes provides roomListState.inboxState?.takeIf { it.selected == Inbox.All }?.roomInboxes,
+                    ) {
                         RoomListContentView(
                             contentState = roomListState.contentState,
                             filtersState = roomListState.filtersState,

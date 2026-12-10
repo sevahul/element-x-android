@@ -11,6 +11,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import io.element.android.features.home.impl.inbox.Inbox
 import io.element.android.features.home.impl.inbox.InboxSummary
+import io.element.android.features.home.impl.inbox.RoomInboxes
 import io.element.android.libraries.core.coroutine.CoroutineDispatchers
 import io.element.android.libraries.di.SessionScope
 import io.element.android.libraries.di.annotations.SessionCoroutineScope
@@ -20,6 +21,7 @@ import io.element.android.libraries.matrix.api.roomlist.RoomList
 import io.element.android.libraries.matrix.api.roomlist.RoomListFilter
 import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
+import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -38,10 +40,12 @@ private val BRIDGE_SPACE_TOPIC = Regex("^Your (.+) bridged chats")
  *
  * @param summaries the inboxes to display, empty when no bridge is set up.
  * @param filters the room list filter of each inbox in [summaries], null for one matching every room.
+ * @param roomInboxes the inbox of each room, for the badges on the avatars.
  */
 data class Inboxes(
     val summaries: List<InboxSummary>,
     val filters: Map<Inbox, RoomListFilter?>,
+    val roomInboxes: RoomInboxes? = null,
 ) {
     companion object {
         val NONE = Inboxes(emptyList(), emptyMap())
@@ -104,6 +108,12 @@ class InboxDataSource(
                     put(Inbox.Network(network), RoomListFilter.Identifiers(bridgedRoomIds.getValue(network).sortedBy { it.value }))
                 }
             },
+            roomInboxes = RoomInboxes(
+                bridged = networks
+                    .flatMap { network -> bridgedRoomIds.getValue(network).map { it to Inbox.Network(network) } }
+                    .toMap()
+                    .toImmutableMap(),
+            ),
         )
     }
         .flowOn(coroutineDispatchers.computation)

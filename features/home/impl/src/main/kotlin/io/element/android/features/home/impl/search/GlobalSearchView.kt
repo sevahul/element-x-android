@@ -7,6 +7,7 @@
 
 package io.element.android.features.home.impl.search
 
+import io.element.android.features.home.impl.inbox.InboxBadgedAvatar
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -473,13 +474,15 @@ private fun LazyListScope.searchHistory(
                     val heroAvatars = remember(result.roomInfo.heroes) {
                         result.roomInfo.heroes.map { it.getAvatarData(AvatarSize.SearchRoomListItem) }.toImmutableList()
                     }
-                    Avatar(
-                        avatarData = result.roomInfo.getAvatarData(AvatarSize.SearchRoomListItem),
-                        avatarType = AvatarType.Room(
-                            heroes = heroAvatars,
-                            isTombstoned = result.roomInfo.successorRoom != null,
-                        ),
-                    )
+                    InboxBadgedAvatar(roomId = result.roomInfo.id, avatarSize = AvatarSize.SearchRoomListItem.dp) {
+                        Avatar(
+                            avatarData = result.roomInfo.getAvatarData(AvatarSize.SearchRoomListItem),
+                            avatarType = AvatarType.Room(
+                                heroes = heroAvatars,
+                                isTombstoned = result.roomInfo.successorRoom != null,
+                            ),
+                        )
+                    }
 
                     Column(modifier = Modifier.weight(1f, fill = true)) {
                         Text(
@@ -601,13 +604,15 @@ private fun LazyListScope.roomListResults(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Avatar(
-                avatarData = result.avatarData.copy(size = AvatarSize.SearchRoomListItem),
-                avatarType = AvatarType.Room(
-                    heroes = result.heroes.map { it.copy(size = AvatarSize.SearchRoomListItem) }.toImmutableList(),
-                    isTombstoned = result.isTombstoned,
-                ),
-            )
+            InboxBadgedAvatar(roomId = result.roomId, avatarSize = AvatarSize.SearchRoomListItem.dp) {
+                Avatar(
+                    avatarData = result.avatarData.copy(size = AvatarSize.SearchRoomListItem),
+                    avatarType = AvatarType.Room(
+                        heroes = result.heroes.map { it.copy(size = AvatarSize.SearchRoomListItem) }.toImmutableList(),
+                        isTombstoned = result.isTombstoned,
+                    ),
+                )
+            }
 
             Column(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -672,6 +677,7 @@ private fun LazyListScope.messageSearchResults(
         val clickableModifier = Modifier.niceClickable(onClick = { onSearchResultSelected(result.roomId, result.eventId) })
         when (result) {
             is MessageSearchListItem.Message -> TextMessageSearchResultItemView(
+                roomId = result.roomId,
                 modifier = clickableModifier.addSeparatorLine(color = ElementTheme.colors.separatorSecondary, isLastItem = index == results.lastIndex),
                 avatarData = result.roomInfo.getAvatarData(AvatarSize.RoomListItem),
                 avatarType = AvatarType.Room(
@@ -684,6 +690,7 @@ private fun LazyListScope.messageSearchResults(
             )
             is MessageSearchListItem.Media -> {
                 MediaMessageSearchResultItemView(
+                    roomId = result.roomId,
                     modifier = clickableModifier.addSeparatorLine(color = ElementTheme.colors.separatorSecondary, isLastItem = index == results.lastIndex),
                     avatarData = result.roomInfo.getAvatarData(AvatarSize.RoomListItem),
                     avatarType = AvatarType.Room(
@@ -701,6 +708,7 @@ private fun LazyListScope.messageSearchResults(
 
 @Composable
 private fun TextMessageSearchResultItemView(
+    roomId: RoomId,
     avatarData: AvatarData,
     avatarType: AvatarType,
     roomName: String,
@@ -714,10 +722,12 @@ private fun TextMessageSearchResultItemView(
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(
-            avatarData = avatarData,
-            avatarType = avatarType,
-        )
+        InboxBadgedAvatar(roomId = roomId, avatarSize = avatarData.size.dp) {
+            Avatar(
+                avatarData = avatarData,
+                avatarType = avatarType,
+            )
+        }
 
         Spacer(modifier = Modifier.width(16.dp))
 
@@ -754,6 +764,7 @@ private fun TextMessageSearchResultItemView(
 
 @Composable
 private fun MediaMessageSearchResultItemView(
+    roomId: RoomId,
     avatarData: AvatarData,
     avatarType: AvatarType,
     roomName: String,
@@ -767,10 +778,12 @@ private fun MediaMessageSearchResultItemView(
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(
-            avatarData = avatarData,
-            avatarType = avatarType,
-        )
+        InboxBadgedAvatar(roomId = roomId, avatarSize = avatarData.size.dp) {
+            Avatar(
+                avatarData = avatarData,
+                avatarType = avatarType,
+            )
+        }
 
         Spacer(modifier = Modifier.width(16.dp))
 
