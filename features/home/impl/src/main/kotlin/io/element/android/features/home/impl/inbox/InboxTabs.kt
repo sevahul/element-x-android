@@ -7,6 +7,7 @@
 
 package io.element.android.features.home.impl.inbox
 
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.alpha
@@ -76,6 +77,10 @@ private fun InboxTab(
 ) {
     Column(
         modifier = Modifier
+            .padding(horizontal = 2.dp)
+            .clip(RoundedCornerShape(18.dp))
+            // The selected inbox stands out on a tinted pill, as icons alone are easy to mix up.
+            .background(if (isSelected) ElementTheme.colors.bgAccentSelected else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -98,7 +103,7 @@ private fun InboxTab(
                     size = 26.dp,
                     borderColor = Color.Transparent,
                     modifier = Modifier
-                        .alpha(if (isSelected) 1f else 0.6f)
+                        .alpha(if (isSelected) 1f else 0.5f)
                         .semantics { contentDescription = summary.inbox.key },
                 )
                 (summary.inbox as? Inbox.Network)?.name?.substringAfter(" · ", "")?.takeIf { it.isNotEmpty() }?.let { account ->
