@@ -149,7 +149,7 @@ class MediaViewerPresenter(
         val isCurrentPageLoaded = currentPage?.downloadedMedia?.value?.isSuccess() == true
         LaunchedEffect(currentIndex.intValue, data.value, isCurrentPageLoaded) {
             if (!isCurrentPageLoaded) return@LaunchedEffect
-            val neighbours = listOf(currentIndex.intValue + 1, currentIndex.intValue - 1)
+            val neighbours = listOf(currentIndex.intValue + 1, currentIndex.intValue - 1, currentIndex.intValue + 2)
                 .mapNotNull { data.value.getOrNull(it) as? MediaViewerPageData.MediaViewerData }
                 .filter { it.canPreload() }
             // Not in this effect's scope: cancelling a download midway would leave it marked as loading.

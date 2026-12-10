@@ -8,6 +8,11 @@
 
 package io.element.android.libraries.mediaviewer.impl.viewer
 
+import io.element.android.libraries.core.mimetype.MimeTypes.isMimeTypeImage
+import io.element.android.libraries.matrixmedia.api.MAX_THUMBNAIL_WIDTH
+import io.element.android.libraries.matrixmedia.api.MAX_THUMBNAIL_HEIGHT
+import androidx.compose.foundation.clickable
+import androidx.compose.animation.animateContentSize
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
@@ -476,6 +481,7 @@ private fun MediaViewerPage(
                         ThumbnailView(
                             mediaInfo = data.mediaInfo,
                             thumbnailSource = data.thumbnailSource,
+                            mediaSource = data.mediaSource,
                         )
                     }
                 }
@@ -657,7 +663,8 @@ private fun MediaViewerBottomBar(
             .background(bgCanvasWithTransparency)
             .onSizeChanged {
                 onHeightChange(it.height)
-            },
+            }
+            .navigationBarsPadding(),
     ) {
         if (caption != null || formattedCaption != null) {
             if (showDivider) {
@@ -665,17 +672,33 @@ private fun MediaViewerBottomBar(
             }
             val scrollState = rememberScrollState()
             val showBottomShadow by remember { derivedStateOf { scrollState.value < scrollState.maxValue } }
+            // Like Telegram, a long caption shows its first lines, so it doesn't cover the photo: a tap shows it all.
+            var isExpanded by remember(caption) { mutableStateOf(false) }
+            val canExpand = isExpanded || scrollState.maxValue > 0
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = if (hasCompactHeightWindowSize()) maxCaptionHeightLandscape else maxCaptionHeightPortrait)
-                    .padding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()),
+                    .animateContentSize()
+                    .heightIn(
+                        max = when {
+                            !isExpanded -> collapsedCaptionHeight
+                            hasCompactHeightWindowSize() -> maxCaptionHeightLandscape
+                            else -> maxCaptionHeightPortrait
+                        }
+                    )
+                    .padding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues())
+                    .then(
+                        if (canExpand) {
+                            Modifier.clickable(interactionSource = null, indication = null) { isExpanded = !isExpanded }
+                        } else {
+                            Modifier
+                        }
+                    ),
             ) {
                 val textModifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp)
-                    .verticalScroll(scrollState)
-                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .verticalScroll(scrollState, enabled = isExpanded)
                 val textToRender = remember(caption, formattedCaption) {
                     when {
                         formattedCaption != null -> formattedCaption
@@ -698,7 +721,7 @@ private fun MediaViewerBottomBar(
                 } else if (textToRender != null) {
                     CompositionLocalProvider(
                         LocalContentColor provides ElementTheme.colors.textPrimary,
-                        LocalTextStyle provides ElementTheme.typography.fontBodyLgRegular
+                        LocalTextStyle provides ElementTheme.typography.fontBodyMdRegular
                     ) {
                         EditorStyledText(
                             modifier = textModifier,
@@ -729,12 +752,14 @@ private fun MediaViewerBottomBar(
     }
 }
 
-private val maxCaptionHeightPortrait = 200.dp
+private val collapsedCaptionHeight = 84.dp
+private val maxCaptionHeightPortrait = 320.dp
 private val maxCaptionHeightLandscape = 128.dp
 
 @Composable
 private fun ThumbnailView(
     thumbnailSource: MediaSource?,
+    mediaSource: MediaSource,
     mediaInfo: MediaInfo,
     modifier: Modifier = Modifier,
 ) {
@@ -742,10 +767,19 @@ private fun ThumbnailView(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        val mediaRequestData = MediaRequestData(
-            source = thumbnailSource,
-            kind = MediaRequestData.Kind.File(mediaInfo.filename, mediaInfo.mimeType)
-        )
+        val mediaRequestData = if (thumbnailSource == null && mediaInfo.mimeType.isMimeTypeImage()) {
+            // An image without a thumbnail (like a bridged Telegram photo): the timeline showed a server-made one,
+            // requested the same way, so it's in the cache and shows at once while the full image loads.
+            MediaRequestData(
+                source = mediaSource,
+                kind = MediaRequestData.Kind.Thumbnail(width = MAX_THUMBNAIL_WIDTH, height = MAX_THUMBNAIL_HEIGHT),
+            )
+        } else {
+            MediaRequestData(
+                source = thumbnailSource,
+                kind = MediaRequestData.Kind.File(mediaInfo.filename, mediaInfo.mimeType)
+            )
+        }
         val alpha = if (LocalInspectionMode.current) 0.1f else 1f
         AsyncImage(
             modifier = Modifier
