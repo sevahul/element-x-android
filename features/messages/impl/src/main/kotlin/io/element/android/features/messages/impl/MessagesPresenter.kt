@@ -8,6 +8,8 @@
 
 package io.element.android.features.messages.impl
 
+import io.element.android.libraries.matrix.api.room.RoomNotificationMode
+import io.element.android.libraries.matrix.api.notificationsettings.NotificationSettingsService
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -152,6 +154,7 @@ class MessagesPresenter(
     private val markAsFullyRead: MarkAsFullyRead,
     private val liveLocationShareManager: ActiveLiveLocationShareManager,
     private val voiceTranscriber: VoiceTranscriber,
+    private val notificationSettingsService: NotificationSettingsService,
     @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
 ) : Presenter<MessagesState> {
     @AssistedFactory
@@ -266,6 +269,13 @@ class MessagesPresenter(
 
         fun handleEvent(event: MessagesEvent) {
             when (event) {
+                MessagesEvent.ToggleMute -> localCoroutineScope.launch {
+                    if (roomInfo.userDefinedNotificationMode == RoomNotificationMode.MUTE) {
+                        notificationSettingsService.unmuteRoom(room.roomId, roomInfo.isEncrypted == true, room.isDm())
+                    } else {
+                        notificationSettingsService.muteRoom(room.roomId)
+                    }
+                }
                 is MessagesEvent.HandleAction -> {
                     localCoroutineScope.handleTimelineAction(
                         action = event.action,
@@ -364,6 +374,7 @@ class MessagesPresenter(
             showReinvitePrompt = showReinvitePrompt,
             enableTextFormatting = MessageComposerConfig.ENABLE_RICH_TEXT_EDITING,
             roomCallState = roomCallState,
+            isMuted = roomInfo.userDefinedNotificationMode == RoomNotificationMode.MUTE,
             appName = buildMeta.applicationName,
             pinnedMessagesBannerState = pinnedMessagesBannerState,
             dmUserVerificationState = dmUserVerificationState,

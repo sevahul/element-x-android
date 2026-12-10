@@ -20,6 +20,9 @@ sealed interface MessagesEvent {
     data class OnUserClicked(val user: MatrixUser) : MessagesEvent
     data class ConfirmRedact(val reason: String?) : MessagesEvent
     data object CancelRedact : MessagesEvent
+
+    /** From the room's quick menu: mute the room, or unmute it. */
+    data object ToggleMute : MessagesEvent
     data object StopLiveLocationShare : MessagesEvent
     data object ShowLiveLocationShare : MessagesEvent
     data object MarkAsFullyReadAndExit : MessagesEvent

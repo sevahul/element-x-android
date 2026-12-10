@@ -54,6 +54,8 @@ data class MessagesState(
     val showReinvitePrompt: Boolean,
     val enableTextFormatting: Boolean,
     val roomCallState: RoomCallState,
+    // Whether the user muted the room, for the room's quick menu.
+    val isMuted: Boolean = false,
     val appName: String,
     val pinnedMessagesBannerState: PinnedMessagesBannerState,
     val dmUserVerificationState: IdentityState?,

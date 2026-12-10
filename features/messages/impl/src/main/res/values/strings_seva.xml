@@ -18,4 +18,10 @@
     <string name="screen_room_timeline_video_call_missed">Missed video call</string>
     <string name="screen_room_timeline_video_call_cancelled">Cancelled video call</string>
     <string name="screen_room_timeline_video_call_declined">Declined video call</string>
+    <string name="screen_room_menu">More</string>
+    <string name="screen_room_menu_mute">Mute</string>
+    <string name="screen_room_menu_unmute">Unmute</string>
+    <string name="screen_room_menu_video_call">Video call</string>
+    <string name="screen_room_menu_pinned_messages">Pinned messages</string>
+    <string name="screen_room_menu_info">Chat info</string>
 </resources>

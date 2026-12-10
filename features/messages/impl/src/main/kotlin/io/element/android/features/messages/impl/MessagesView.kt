@@ -331,6 +331,13 @@ fun MessagesView(
                                         onJoinCallClick = onJoinCallClick,
                                         onThreadsListClick = onThreadsListClick
                                     )
+                                    RoomQuickMenu(
+                                        isMuted = state.isMuted,
+                                        onToggleMute = { state.eventSink(MessagesEvent.ToggleMute) },
+                                        onVideoCallClick = { onJoinCallClick(false) },
+                                        onPinnedMessagesClick = onViewAllPinnedMessagesClick,
+                                        onRoomInfoClick = { hidingKeyboard { onRoomDetailsClick() } },
+                                    )
                                 }
                             )
                         }
