@@ -67,25 +67,29 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.messages.impl.R
+import io.element.android.features.messages.impl.messagecomposer.VideoNoteHold
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.IconButton
 import io.element.android.libraries.designsystem.theme.components.Text
 import io.element.android.libraries.ui.strings.CommonStrings
+import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.delay
 import timber.log.Timber
-import java.io.File
 
 /** Like Telegram, video messages are at most a minute long. */
 private const val MAX_DURATION_MS = 60_000L
 
 /**
- * Records a video message ("circle") with the front camera, like Telegram: a tap starts recording,
- * a second tap stops it and sends it.
+ * Records a video message ("circle") with the front camera, like Telegram: either while the composer's record
+ * button is held ([hold]), or, from the attachment menu, with a tap to start and a tap to stop and send.
  *
+ * @param hold the state of the record button when the recorder was opened by holding it, null otherwise.
  * @param onRecorded called with the recorded file, still in its original size: [RoundVideoProcessor] crops it.
  */
 @Composable
 internal fun RoundVideoRecorder(
+    hold: VideoNoteHold?,
     onRecorded: (File) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -113,7 +117,10 @@ internal fun RoundVideoRecorder(
             contentAlignment = Alignment.Center,
         ) {
             if (hasPermissions) {
-                RecorderContent(onRecorded = onRecorded, onDismiss = onDismiss)
+                RecorderContent(hold = hold, onRecorded = onRecorded, onDismiss = onDismiss)
+            } else if (hold != null && hold != VideoNoteHold.Holding) {
+                // Released while the permissions were being asked for: nothing was recorded.
+                LaunchedEffect(Unit) { onDismiss() }
             }
         }
     }
@@ -122,6 +129,7 @@ internal fun RoundVideoRecorder(
 @SuppressLint("MissingPermission") // Checked by RoundVideoRecorder before showing it.
 @Composable
 private fun RecorderContent(
+    hold: VideoNoteHold?,
     onRecorded: (File) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -146,6 +154,9 @@ private fun RecorderContent(
     var startedAt by remember { mutableLongStateOf(0L) }
     var elapsedMs by remember { mutableLongStateOf(0L) }
     val currentOnRecorded by rememberUpdatedState(onRecorded)
+    var isCameraReady by remember { mutableStateOf(false) }
+    // Stopping and cancelling a recording both finalize it: this tells them apart.
+    val isCancelled = remember { AtomicBoolean(false) }
 
     LaunchedEffect(useFrontCamera) {
         val provider = ProcessCameraProvider.awaitInstance(context)
@@ -160,6 +171,7 @@ private fun RecorderContent(
         }
         provider.unbindAll()
         runCatching { provider.bindToLifecycle(lifecycleOwner, selector, preview, videoCapture) }
+            .onSuccess { isCameraReady = true }
             .onFailure {
                 Timber.e(it, "Failed to open the camera for a video message")
                 onDismiss()
@@ -185,13 +197,34 @@ private fun RecorderContent(
             .withAudioEnabled()
             .start(ContextCompat.getMainExecutor(context)) { event ->
                 if (event is VideoRecordEvent.Finalize) {
-                    if (event.hasError() && event.error != VideoRecordEvent.Finalize.ERROR_DURATION_LIMIT_REACHED) {
+                    if (isCancelled.get() || event.hasError() && event.error != VideoRecordEvent.Finalize.ERROR_DURATION_LIMIT_REACHED) {
                         file.delete()
                     } else {
                         currentOnRecorded(file)
                     }
                 }
             }
+    }
+
+    fun cancel() {
+        isCancelled.set(true)
+        recording?.stop()
+        recording = null
+        onDismiss()
+    }
+
+    // Holding the record button: record as soon as the camera is ready, until the button is released.
+    var hasStartedFromHold by remember { mutableStateOf(false) }
+    LaunchedEffect(hold, isCameraReady) {
+        when (hold) {
+            VideoNoteHold.Holding -> if (isCameraReady && !hasStartedFromHold) {
+                hasStartedFromHold = true
+                start()
+            }
+            VideoNoteHold.ReleasedToSend -> if (recording != null) stop() else onDismiss()
+            VideoNoteHold.ReleasedToCancel -> cancel()
+            null -> Unit
+        }
     }
 
     LaunchedEffect(recording) {
@@ -225,7 +258,8 @@ private fun RecorderContent(
         Spacer(modifier = Modifier.height(16.dp))
         Text(
             text = if (recording != null) {
-                "%d:%02d".format(elapsedMs / 60_000, elapsedMs / 1000 % 60)
+                val time = "%d:%02d".format(elapsedMs / 60_000, elapsedMs / 1000 % 60)
+                if (hold == VideoNoteHold.Holding) "$time   " + stringResource(R.string.screen_room_video_message_slide_to_cancel) else time
             } else {
                 stringResource(R.string.screen_room_video_message_hint)
             },
@@ -241,11 +275,7 @@ private fun RecorderContent(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = {
-                recording?.close()
-                recording = null
-                onDismiss()
-            }) {
+            IconButton(onClick = ::cancel) {
                 Icon(CompoundIcons.Close(), contentDescription = stringResource(CommonStrings.action_cancel), tint = Color.White)
             }
             // The record button: a red dot to start, a red square to stop and send.

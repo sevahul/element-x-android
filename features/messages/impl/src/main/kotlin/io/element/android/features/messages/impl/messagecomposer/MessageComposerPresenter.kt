@@ -95,6 +95,7 @@ import io.element.android.libraries.textcomposer.model.MessageComposerMode
 import io.element.android.libraries.textcomposer.model.Suggestion
 import io.element.android.libraries.textcomposer.model.SuggestionType
 import io.element.android.libraries.textcomposer.model.TextEditorState
+import io.element.android.libraries.textcomposer.model.VideoNoteEvent
 import io.element.android.libraries.textcomposer.model.rememberMarkdownTextEditorState
 import io.element.android.services.analytics.api.AnalyticsService
 import io.element.android.services.analyticsproviders.api.trackers.captureInteraction
@@ -225,6 +226,7 @@ class MessageComposerPresenter(
         }
         var showAttachmentSourcePicker: Boolean by remember { mutableStateOf(false) }
         var showVideoMessageRecorder: Boolean by remember { mutableStateOf(false) }
+        var videoNoteHold: VideoNoteHold? by remember { mutableStateOf(null) }
         var showEmojiPicker: Boolean by remember { mutableStateOf(false) }
         // The picker presenter is composed only while the picker is visible, so recent emojis reload each time it opens.
         val emojiPickerState = if (showEmojiPicker) {
@@ -382,9 +384,22 @@ class MessageComposerPresenter(
                     showAttachmentSourcePicker = false
                     showVideoMessageRecorder = true
                 }
-                MessageComposerEvent.DismissVideoMessageRecorder -> showVideoMessageRecorder = false
+                MessageComposerEvent.DismissVideoMessageRecorder -> {
+                    showVideoMessageRecorder = false
+                    videoNoteHold = null
+                }
+                is MessageComposerEvent.VideoNote -> when (val videoNoteEvent = event.event) {
+                    VideoNoteEvent.Start -> {
+                        videoNoteHold = VideoNoteHold.Holding
+                        showVideoMessageRecorder = true
+                    }
+                    is VideoNoteEvent.Stop -> if (showVideoMessageRecorder) {
+                        videoNoteHold = if (videoNoteEvent.cancel) VideoNoteHold.ReleasedToCancel else VideoNoteHold.ReleasedToSend
+                    }
+                }
                 is MessageComposerEvent.SendVideoMessage -> {
                     showVideoMessageRecorder = false
+                    videoNoteHold = null
                     val inReplyToEventId = (messageComposerContext.composerMode as? MessageComposerMode.Reply)?.eventId
                     localCoroutineScope.launch { sendVideoMessage(event.file, inReplyToEventId) }
                 }
@@ -472,6 +487,7 @@ class MessageComposerPresenter(
             isInThreadTimeline = isInThread,
             showAttachmentSourcePicker = showAttachmentSourcePicker,
             showVideoMessageRecorder = showVideoMessageRecorder,
+            videoNoteHold = videoNoteHold,
             emojiPickerState = emojiPickerState,
             showTextFormatting = showTextFormatting,
             canShareLocation = canShareLocation,

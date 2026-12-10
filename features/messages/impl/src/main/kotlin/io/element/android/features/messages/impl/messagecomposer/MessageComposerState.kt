@@ -33,10 +33,19 @@ data class MessageComposerState(
     val slashCommandAction: AsyncAction<Unit>,
     val eventSink: (MessageComposerEvent) -> Unit,
     val showVideoMessageRecorder: Boolean = false,
+    // Set while the recorder was opened by holding the record button: it records until the button is released.
+    val videoNoteHold: VideoNoteHold? = null,
 )
 
 sealed interface ComposerEmojiPickerState {
     data object Hidden : ComposerEmojiPickerState
     data object Loading : ComposerEmojiPickerState
     data class Shown(val state: EmojiPickerState) : ComposerEmojiPickerState
+}
+
+/** Where a video message recorded by holding the record button stands, like in Telegram. */
+enum class VideoNoteHold {
+    Holding,
+    ReleasedToSend,
+    ReleasedToCancel,
 }

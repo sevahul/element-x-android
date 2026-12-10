@@ -13,6 +13,8 @@ import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,11 +40,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
@@ -92,6 +97,7 @@ import io.element.android.libraries.textcomposer.components.textInputRoundedCorn
 import io.element.android.libraries.textcomposer.model.MessageComposerMode
 import io.element.android.libraries.textcomposer.model.Suggestion
 import io.element.android.libraries.textcomposer.model.TextEditorState
+import io.element.android.libraries.textcomposer.model.VideoNoteEvent
 import io.element.android.libraries.textcomposer.model.VoiceMessagePlayerEvent
 import io.element.android.libraries.textcomposer.model.VoiceMessageRecorderEvent
 import io.element.android.libraries.textcomposer.model.VoiceMessageState
@@ -101,11 +107,11 @@ import io.element.android.libraries.textcomposer.model.showCaptionCompatibilityW
 import io.element.android.libraries.ui.strings.CommonStrings
 import io.element.android.wysiwyg.compose.RichTextEditor
 import io.element.android.wysiwyg.display.TextDisplay
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import uniffi.wysiwyg_composer.MenuAction
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * https://www.figma.com/design/G1xy0HDZKJf5TCRFmKb5d5/Compound-Android-Components?node-id=2012-39036
@@ -134,7 +140,10 @@ fun TextComposer(
     showTextFormatting: Boolean = false,
     isInThreadTimeline: Boolean = false,
     onAddEmoji: (() -> Unit)? = null,
+    onVideoNoteEvent: ((VideoNoteEvent) -> Unit)? = null,
 ) {
+    // Like Telegram: a tap on the record button switches between voice and video messages, holding it records.
+    var isVideoNoteMode by rememberSaveable { mutableStateOf(false) }
     val markdown = when (state) {
         is TextEditorState.Markdown -> state.state.text.value()
         is TextEditorState.Rich -> state.richTextEditorState.messageMarkdown
@@ -248,6 +257,7 @@ fun TextComposer(
         composerMode.isEditing,
         voiceMessageState.endButtonKey(),
         canSendTextMessage,
+        isVideoNoteMode,
     ) {
         when {
             composerMode.isEditing -> EndButtonParams(
@@ -266,18 +276,52 @@ fun TextComposer(
             )
             !canSendTextMessage ->
                 when (voiceMessageState) {
-                    VoiceMessageState.Idle -> EndButtonParams(
-                        endButtonContentDescriptionResId = CommonStrings.a11y_voice_message_record,
-                        endButtonClick = {
-                            performHapticFeedback()
-                            onVoiceRecorderEvent.invoke(VoiceMessageRecorderEvent.Start)
-                        },
-                        endButtonContent = @Composable {
-                            VoiceMessageRecorderButtonIcon(
-                                isRecording = false,
-                            )
-                        }
-                    )
+                    VoiceMessageState.Idle -> if (onVideoNoteEvent != null) {
+                        EndButtonParams(
+                            endButtonContentDescriptionResId = CommonStrings.a11y_voice_message_record,
+                            endButtonClick = {},
+                            endButtonContent = @Composable {
+                                VoiceMessageRecorderButtonIcon(
+                                    isRecording = false,
+                                    isVideoNote = isVideoNoteMode,
+                                )
+                            },
+                            holdToRecord = HoldToRecord(
+                                onTap = {
+                                    performHapticFeedback()
+                                    isVideoNoteMode = !isVideoNoteMode
+                                },
+                                onHoldStart = {
+                                    performHapticFeedback()
+                                    if (isVideoNoteMode) {
+                                        onVideoNoteEvent(VideoNoteEvent.Start)
+                                    } else {
+                                        onVoiceRecorderEvent(VoiceMessageRecorderEvent.Start)
+                                    }
+                                },
+                                onHoldEnd = { cancel ->
+                                    if (isVideoNoteMode) {
+                                        onVideoNoteEvent(VideoNoteEvent.Stop(cancel))
+                                    } else {
+                                        onVoiceRecorderEvent(if (cancel) VoiceMessageRecorderEvent.Cancel else VoiceMessageRecorderEvent.StopAndSend)
+                                    }
+                                },
+                            ),
+                        )
+                    } else {
+                        EndButtonParams(
+                            endButtonContentDescriptionResId = CommonStrings.a11y_voice_message_record,
+                            endButtonClick = {
+                                performHapticFeedback()
+                                onVoiceRecorderEvent.invoke(VoiceMessageRecorderEvent.Start)
+                            },
+                            endButtonContent = @Composable {
+                                VoiceMessageRecorderButtonIcon(
+                                    isRecording = false,
+                                )
+                            }
+                        )
+                    }
                     is VoiceMessageState.Recording -> EndButtonParams(
                         endButtonContentDescriptionResId = CommonStrings.a11y_voice_message_stop_recording,
                         endButtonClick = {
@@ -455,7 +499,51 @@ private data class EndButtonParams(
     val endButtonContentDescriptionResId: Int,
     val endButtonClick: () -> Unit,
     val endButtonContent: @Composable () -> Unit,
+    val holdToRecord: HoldToRecord? = null,
 )
+
+/** The record button's gestures, like Telegram's: a tap switches voice/video, holding records, sliding left cancels. */
+private class HoldToRecord(
+    val onTap: () -> Unit,
+    val onHoldStart: () -> Unit,
+    val onHoldEnd: (cancel: Boolean) -> Unit,
+)
+
+@Composable
+private fun Modifier.holdToRecord(handler: HoldToRecord?): Modifier {
+    val currentHandler by rememberUpdatedState(handler)
+    val cancelDistance = with(LocalDensity.current) { 80.dp.toPx() }
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            // The handler of the button's state when the finger went down, which stays in charge until it's lifted:
+            // starting to record changes the button's state.
+            val gestureHandler = currentHandler ?: return@awaitEachGesture
+            down.consume()
+            val released = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    event.changes.forEach { it.consume() }
+                    if (event.changes.none { it.pressed }) break
+                }
+                true
+            }
+            if (released == true) {
+                gestureHandler.onTap()
+                return@awaitEachGesture
+            }
+            gestureHandler.onHoldStart()
+            var lastX = down.position.x
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                event.changes.forEach { it.consume() }
+                event.changes.firstOrNull()?.let { lastX = it.position.x }
+                if (event.changes.none { it.pressed }) break
+            }
+            gestureHandler.onHoldEnd(lastX - down.position.x < -cancelDistance)
+        }
+    }
+}
 
 @Composable
 private fun StandardLayout(
@@ -556,6 +644,7 @@ private fun StandardLayout(
                 modifier = Modifier
                     .padding(bottom = 5.dp, top = 5.dp, end = 6.dp, start = 6.dp)
                     .size(48.dp)
+                    .holdToRecord(endButtonParams.holdToRecord)
                     .clearAndSetSemantics {
                         contentDescription = endButtonContentDescription
                         onClick(null, null)

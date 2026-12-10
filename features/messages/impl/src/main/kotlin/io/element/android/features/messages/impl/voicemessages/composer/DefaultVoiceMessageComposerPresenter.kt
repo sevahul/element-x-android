@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import dev.zacsweers.metro.Assisted
@@ -47,14 +48,17 @@ import io.element.android.libraries.voiceplayer.api.VoiceMessageException
 import io.element.android.libraries.voicerecorder.api.VoiceRecorder
 import io.element.android.libraries.voicerecorder.api.VoiceRecorderState
 import io.element.android.services.analytics.api.AnalyticsService
-import kotlinx.collections.immutable.ImmutableList
-import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
-import timber.log.Timber
 import java.io.File
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import timber.log.Timber
 
 @AssistedInject
 class DefaultVoiceMessageComposerPresenter(
@@ -145,6 +149,8 @@ class DefaultVoiceMessageComposerPresenter(
                     Timber.v("Voice message cancel button tapped")
                     localCoroutineScope.cancelRecording()
                 }
+                // Handled in handleEvent, which can send.
+                VoiceMessageRecorderEvent.StopAndSend -> Unit
             }
         }
 
@@ -189,7 +195,17 @@ class DefaultVoiceMessageComposerPresenter(
 
         fun handleEvent(event: VoiceMessageComposerEvent) {
             when (event) {
-                is VoiceMessageComposerEvent.RecorderEvent -> handleVoiceMessageRecorderEvent(event.recorderEvent)
+                is VoiceMessageComposerEvent.RecorderEvent -> if (event.recorderEvent == VoiceMessageRecorderEvent.StopAndSend) {
+                    val inReplyToEventId = (messageComposerContext.composerMode as? MessageComposerMode.Reply)?.eventId
+                    localCoroutineScope.launch {
+                        finishRecording().join()
+                        // Wait for the recorder to hand over the file before sending it.
+                        withTimeoutOrNull(2.seconds) { snapshotFlow { recorderState }.first { it is VoiceRecorderState.Finished } }
+                        sendVoiceMessage(inReplyToEventId)
+                    }
+                } else {
+                    handleVoiceMessageRecorderEvent(event.recorderEvent)
+                }
                 is VoiceMessageComposerEvent.PlayerEvent -> handleVoiceMessagePlayerEvent(event.playerEvent)
                 is VoiceMessageComposerEvent.SendVoiceMessage -> {
                     // Capture reply info eagerly before any coroutine dispatch, since CloseSpecialMode

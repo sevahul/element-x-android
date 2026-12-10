@@ -12,6 +12,7 @@ import android.net.Uri
 import io.element.android.libraries.textcomposer.mentions.ResolvedSuggestion
 import io.element.android.libraries.textcomposer.model.MessageComposerMode
 import io.element.android.libraries.textcomposer.model.Suggestion
+import io.element.android.libraries.textcomposer.model.VideoNoteEvent
 import java.io.File
 
 sealed interface MessageComposerEvent {
@@ -45,4 +46,5 @@ sealed interface MessageComposerEvent {
     data object ClearSlashError : MessageComposerEvent
     data class SendVideoMessage(val file: File) : MessageComposerEvent
     data object DismissVideoMessageRecorder : MessageComposerEvent
+    data class VideoNote(val event: VideoNoteEvent) : MessageComposerEvent
 }

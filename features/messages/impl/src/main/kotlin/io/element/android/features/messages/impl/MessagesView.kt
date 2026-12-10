@@ -614,6 +614,7 @@ private fun MessagesViewContent(
 
         if (state.composerState.showVideoMessageRecorder) {
             RoundVideoRecorder(
+                hold = state.composerState.videoNoteHold,
                 onRecorded = { file -> state.composerState.eventSink(MessageComposerEvent.SendVideoMessage(file)) },
                 onDismiss = { state.composerState.eventSink(MessageComposerEvent.DismissVideoMessageRecorder) },
             )

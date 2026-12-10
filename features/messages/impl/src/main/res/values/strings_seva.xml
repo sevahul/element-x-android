@@ -6,4 +6,5 @@
     <string name="screen_room_attachment_source_video_message">Video message</string>
     <string name="screen_room_video_message_hint">Tap to record</string>
     <string name="screen_room_video_message_switch_camera">Switch camera</string>
+    <string name="screen_room_video_message_slide_to_cancel">‹ Slide to cancel</string>
 </resources>

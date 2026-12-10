@@ -28,21 +28,24 @@ import io.element.android.libraries.designsystem.theme.components.IconButton
 internal fun VoiceMessageRecorderButtonIcon(
     isRecording: Boolean,
     modifier: Modifier = Modifier,
+    isVideoNote: Boolean = false,
 ) {
     if (isRecording) {
         StopButton(modifier)
     } else {
-        StartButton(modifier)
+        StartButton(isVideoNote, modifier)
     }
 }
 
 @Composable
 private fun StartButton(
+    isVideoNote: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Icon(
         modifier = modifier.size(24.dp),
-        imageVector = CompoundIcons.MicOnSolid(),
+        // Like Telegram, the button records a voice message or, after a tap, a video message.
+        imageVector = if (isVideoNote) CompoundIcons.VideoCallSolid() else CompoundIcons.MicOnSolid(),
         // Note: accessibility is managed in TextComposer.
         contentDescription = null,
         tint = ElementTheme.colors.iconSecondary,

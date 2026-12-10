@@ -12,4 +12,7 @@ sealed interface VoiceMessageRecorderEvent {
     data object Start : VoiceMessageRecorderEvent
     data object Stop : VoiceMessageRecorderEvent
     data object Cancel : VoiceMessageRecorderEvent
+
+    /** The record button was released after holding it: stop and send right away, like Telegram. */
+    data object StopAndSend : VoiceMessageRecorderEvent
 }
