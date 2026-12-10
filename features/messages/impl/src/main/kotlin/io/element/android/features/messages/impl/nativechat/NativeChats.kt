@@ -37,14 +37,16 @@ private val WHATSAPP_PACKAGES = listOf("com.whatsapp", "com.whatsapp.w4b")
 class NativeChats(
     @ApplicationContext private val context: Context,
 ) {
-    /** Opens the chat of the room in its messenger's app, returns false when it isn't a bridged chat. */
-    fun open(room: RoomInfo): Boolean {
-        val members = room.heroes.map { it.userId.value }
-        // The person a private chat is with, among the bridged users: the bridge's bot is in the room too.
-        val other = members
-            .filter { TELEGRAM_USER.containsMatchIn(it) || WHATSAPP_USER.containsMatchIn(it) }
-            .singleOrNull()
-            ?.takeIf { room.isDirect }
+    /**
+     * Opens the chat of the room in its messenger's app, returns false when it isn't a bridged chat.
+     *
+     * @param members some of the room's members: the room's heroes aren't enough, as the server leaves them out of
+     * rooms with a name, like the bridged ones.
+     */
+    fun open(room: RoomInfo, members: List<String>): Boolean {
+        // The person a private chat is with: the only bridged user of a room with the user and the bridge's bot.
+        val bridgedUsers = members.filter { TELEGRAM_USER.containsMatchIn(it) || WHATSAPP_USER.containsMatchIn(it) }
+        val other = bridgedUsers.singleOrNull()?.takeIf { room.isDirect || members.size <= 3 }
         val intent = when {
             other != null && TELEGRAM_USER.containsMatchIn(other) ->
                 viewIntent("tg://openmessage?user_id=${TELEGRAM_USER.find(other)!!.groupValues[1]}")
