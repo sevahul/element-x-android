@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -99,8 +100,7 @@ private fun InboxBadge(
             Text(
                 text = style.letter,
                 color = Color.White,
-                fontSize = (size.value * 0.5f).sp,
-                fontWeight = FontWeight.Bold,
+                style = TextStyle(fontSize = (size.value * 0.5f).sp, fontWeight = FontWeight.Bold),
             )
         }
     }
