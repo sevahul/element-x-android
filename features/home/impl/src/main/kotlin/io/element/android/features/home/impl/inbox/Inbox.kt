@@ -11,37 +11,37 @@ import androidx.compose.runtime.Immutable
 import kotlinx.collections.immutable.ImmutableList
 
 /**
- * The room list is split by messenger, like folders in Telegram: the chats native to Matrix,
- * one inbox per bridged network (Telegram, WhatsApp...), and everything.
+ * The room list is split by messenger, like folders in Telegram: everything, the chats native to Matrix,
+ * and one inbox per bridged network (Telegram, WhatsApp...).
  */
 @Immutable
 sealed interface Inbox {
-    /** Every room that isn't bridged. The default inbox. */
-    data object Chats : Inbox
+    /** Every room. The default inbox. */
+    data object All : Inbox
+
+    /** Every room that isn't bridged. */
+    data object Matrix : Inbox
 
     /** The rooms of one bridged network, e.g. "Telegram". */
     data class Network(val name: String) : Inbox
 
-    /** Every room. */
-    data object All : Inbox
-
     /** A stable key, to save the selected inbox. */
     val key: String
         get() = when (this) {
-            Chats -> KEY_CHATS
+            Matrix -> KEY_MATRIX
             All -> KEY_ALL
             is Network -> KEY_NETWORK_PREFIX + name
         }
 
     companion object {
-        private const val KEY_CHATS = "chats"
+        private const val KEY_MATRIX = "matrix"
         private const val KEY_ALL = "all"
         private const val KEY_NETWORK_PREFIX = "network:"
 
         fun fromKey(key: String): Inbox = when {
-            key == KEY_ALL -> All
+            key == KEY_MATRIX -> Matrix
             key.startsWith(KEY_NETWORK_PREFIX) -> Network(key.removePrefix(KEY_NETWORK_PREFIX))
-            else -> Chats
+            else -> All
         }
     }
 }

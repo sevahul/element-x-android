@@ -88,20 +88,20 @@ class InboxDataSource(
         val networks = bridgedRoomIds.keys.sorted()
         Inboxes(
             summaries = buildList {
-                add(InboxSummary(Inbox.Chats, chatRooms.countUnread { it !in allBridgedRoomIds }))
+                add(InboxSummary(Inbox.All, chatRooms.countUnread { true }))
+                add(InboxSummary(Inbox.Matrix, chatRooms.countUnread { it !in allBridgedRoomIds }))
                 networks.forEach { network ->
                     val roomIds = bridgedRoomIds.getValue(network)
                     add(InboxSummary(Inbox.Network(network), chatRooms.countUnread { it in roomIds }))
                 }
-                add(InboxSummary(Inbox.All, chatRooms.countUnread { true }))
             },
             filters = buildMap {
                 // Sorted, so the filter only changes when the rooms in the inbox change.
-                put(Inbox.Chats, RoomListFilter.Identifiers(chatRooms.map { it.roomId }.filterNot { it in allBridgedRoomIds }.sortedBy { it.value }))
+                put(Inbox.All, null)
+                put(Inbox.Matrix, RoomListFilter.Identifiers(chatRooms.map { it.roomId }.filterNot { it in allBridgedRoomIds }.sortedBy { it.value }))
                 networks.forEach { network ->
                     put(Inbox.Network(network), RoomListFilter.Identifiers(bridgedRoomIds.getValue(network).sortedBy { it.value }))
                 }
-                put(Inbox.All, null)
             },
         )
     }

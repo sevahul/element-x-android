@@ -3,10 +3,10 @@
     <string name="screen_roomlist_archived_chats">Archived chats</string>
     <string name="screen_roomlist_archive">Archive</string>
     <string name="screen_roomlist_unarchive">Unarchive</string>
-    <string name="screen_roomlist_inbox_chats">Chats</string>
+    <string name="screen_roomlist_inbox_matrix">Matrix</string>
     <string name="screen_roomlist_inbox_all">All</string>
-    <string name="screen_roomlist_sync_up_to_date">Up to date</string>
+    <string name="screen_roomlist_filters">Filters</string>
     <string name="screen_roomlist_sync_connecting">Connecting…</string>
-    <string name="screen_roomlist_sync_offline">Offline</string>
-    <string name="screen_roomlist_sync_last_message">%1$s · last message %2$s</string>
+    <string name="screen_roomlist_sync_offline">Waiting for network…</string>
+    <string name="screen_roomlist_sync_last_message">Last message %1$s</string>
 </resources>

@@ -130,9 +130,9 @@ class RoomListPresenter(
 
         var isShowingArchive by rememberSaveable { mutableStateOf(false) }
         val inboxes by remember { inboxDataSource.inboxesFlow }.collectAsState(Inboxes.NONE)
-        var selectedInboxKey by rememberSaveable { mutableStateOf(Inbox.Chats.key) }
+        var selectedInboxKey by rememberSaveable { mutableStateOf(Inbox.All.key) }
         // Falls back to the default inbox when the selected one is gone, e.g. a bridge was removed.
-        val selectedInbox = Inbox.fromKey(selectedInboxKey).takeIf { it in inboxes.filters } ?: Inbox.Chats
+        val selectedInbox = Inbox.fromKey(selectedInboxKey).takeIf { it in inboxes.filters } ?: Inbox.All
         val inboxFilter = inboxes.filters[selectedInbox]
         LaunchedEffect(inboxFilter) {
             roomListDataSource.updateArchivedRoomsFilter(inboxFilter)

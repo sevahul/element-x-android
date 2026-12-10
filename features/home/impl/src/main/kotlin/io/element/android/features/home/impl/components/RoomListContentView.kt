@@ -134,7 +134,7 @@ private fun SkeletonView(
             item {
                 RoomSummaryPlaceholderRow()
                 if (index != count - 1) {
-                    HorizontalDivider()
+                    HorizontalDivider(modifier = Modifier.padding(start = roomDividerStartPadding))
                 }
             }
         }
@@ -304,7 +304,7 @@ private fun RoomsViewList(
                         summary = archivedChats,
                         onClick = { eventSink(RoomListEvent.ShowArchive(true)) },
                     )
-                    HorizontalDivider()
+                    HorizontalDivider(modifier = Modifier.padding(start = roomDividerStartPadding))
                 }
             }
             // Note: do not use a key for the LazyColumn, or the scroll will not behave as expected if a room
@@ -324,7 +324,7 @@ private fun RoomsViewList(
                     eventSink = eventSink,
                 )
                 if (index != state.summaries.lastIndex) {
-                    HorizontalDivider()
+                    HorizontalDivider(modifier = Modifier.padding(start = roomDividerStartPadding))
                 }
             }
         }

@@ -36,27 +36,32 @@ import kotlinx.collections.immutable.persistentListOf
 
 /**
  * The inbox tabs above the room list, like the folder tabs in Telegram: one tap switches messenger,
- * and each tab shows how many of its chats are unread.
+ * and each tab shows how many of its chats are unread. [trailing] sits at the end of the row.
  */
 @Composable
 internal fun InboxTabs(
     state: InboxState,
     onSelectInbox: (Inbox) -> Unit,
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp),
+    trailing: @Composable () -> Unit = {},
 ) {
-    LazyRow(
+    Row(
         modifier = modifier,
-        contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        items(state.inboxes, key = { it.inbox.key }) { summary ->
-            InboxTab(
-                summary = summary,
-                isSelected = summary.inbox == state.selected,
-                onClick = { onSelectInbox(summary.inbox) },
-            )
+        LazyRow(
+            modifier = Modifier.weight(1f),
+            contentPadding = PaddingValues(horizontal = 8.dp),
+        ) {
+            items(state.inboxes, key = { it.inbox.key }) { summary ->
+                InboxTab(
+                    summary = summary,
+                    isSelected = summary.inbox == state.selected,
+                    onClick = { onSelectInbox(summary.inbox) },
+                )
+            }
         }
+        trailing()
     }
 }
 
@@ -69,18 +74,18 @@ private fun InboxTab(
     Column(
         modifier = Modifier
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp),
+            .padding(horizontal = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Row(
-            modifier = Modifier.padding(vertical = 10.dp),
+            modifier = Modifier.padding(top = 6.dp, bottom = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Text(
                 text = summary.inbox.title(),
-                style = ElementTheme.typography.fontBodyLgMedium,
-                color = if (isSelected) ElementTheme.colors.textPrimary else ElementTheme.colors.textSecondary,
+                style = ElementTheme.typography.fontBodyMdMedium,
+                color = if (isSelected) ElementTheme.colors.textActionAccent else ElementTheme.colors.textSecondary,
             )
             if (summary.unreadChats > 0) {
                 UnreadIndicatorAtom(
@@ -92,7 +97,7 @@ private fun InboxTab(
         Box(
             modifier = Modifier
                 .height(3.dp)
-                .width(32.dp)
+                .width(24.dp)
                 .background(
                     color = if (isSelected) ElementTheme.colors.iconAccentPrimary else Color.Transparent,
                     shape = RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp),
@@ -103,8 +108,8 @@ private fun InboxTab(
 
 @Composable
 private fun Inbox.title(): String = when (this) {
-    Inbox.Chats -> stringResource(R.string.screen_roomlist_inbox_chats)
     Inbox.All -> stringResource(R.string.screen_roomlist_inbox_all)
+    Inbox.Matrix -> stringResource(R.string.screen_roomlist_inbox_matrix)
     is Inbox.Network -> name
 }
 
@@ -114,12 +119,12 @@ internal fun InboxTabsPreview() = ElementPreview {
     InboxTabs(
         state = InboxState(
             inboxes = persistentListOf(
-                InboxSummary(Inbox.Chats, unreadChats = 2),
+                InboxSummary(Inbox.All, unreadChats = 14),
+                InboxSummary(Inbox.Matrix, unreadChats = 2),
                 InboxSummary(Inbox.Network("Telegram"), unreadChats = 12),
                 InboxSummary(Inbox.Network("WhatsApp"), unreadChats = 0),
-                InboxSummary(Inbox.All, unreadChats = 14),
             ),
-            selected = Inbox.Chats,
+            selected = Inbox.All,
         ),
         onSelectInbox = {},
     )

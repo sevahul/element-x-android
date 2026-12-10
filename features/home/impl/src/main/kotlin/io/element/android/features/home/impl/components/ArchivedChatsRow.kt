@@ -34,6 +34,7 @@ import io.element.android.features.home.impl.R
 import io.element.android.features.home.impl.roomlist.ArchivedChat
 import io.element.android.features.home.impl.roomlist.ArchivedChatsSummary
 import io.element.android.libraries.designsystem.atomic.atoms.UnreadIndicatorAtom
+import io.element.android.libraries.designsystem.components.avatar.AvatarSize
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.Icon
@@ -55,13 +56,13 @@ internal fun ArchivedChatsRow(
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .heightIn(min = minHeight)
-            .padding(horizontal = 16.dp, vertical = 11.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(52.dp)
+                .size(AvatarSize.RoomListItem.dp)
                 .background(ElementTheme.colors.bgSubtleSecondary, CircleShape),
             contentAlignment = Alignment.Center,
         ) {

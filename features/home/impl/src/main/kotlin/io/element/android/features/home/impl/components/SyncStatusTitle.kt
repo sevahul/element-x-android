@@ -1,0 +1,73 @@
+/*
+ * Copyright (c) 2026 Vsevolod Hulchuk.
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
+ * Please see LICENSE files in the repository root for full details.
+ */
+
+package io.element.android.features.home.impl.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import io.element.android.compound.theme.ElementTheme
+import io.element.android.features.home.impl.R
+import io.element.android.features.home.impl.roomlist.SyncStatus
+import io.element.android.libraries.designsystem.preview.ElementPreview
+import io.element.android.libraries.designsystem.preview.PreviewsDayNight
+import io.element.android.libraries.designsystem.theme.components.CircularProgressIndicator
+import io.element.android.libraries.designsystem.theme.components.Text
+
+/**
+ * Takes the place of the title while the room list isn't up to date, like Telegram's "Connecting…",
+ * with when the last message arrived, so it's clear how fresh the list is.
+ */
+@Composable
+internal fun SyncStatusTitle(
+    status: SyncStatus,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (status.kind == SyncStatus.Kind.Connecting) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                )
+            }
+            Text(
+                text = when (status.kind) {
+                    SyncStatus.Kind.Offline -> stringResource(R.string.screen_roomlist_sync_offline)
+                    SyncStatus.Kind.UpToDate,
+                    SyncStatus.Kind.Connecting -> stringResource(R.string.screen_roomlist_sync_connecting)
+                },
+                style = ElementTheme.typography.fontHeadingSmMedium,
+                color = ElementTheme.colors.textPrimary,
+                maxLines = 1,
+            )
+        }
+        if (status.lastMessage != null) {
+            Text(
+                text = stringResource(R.string.screen_roomlist_sync_last_message, status.lastMessage),
+                style = ElementTheme.typography.fontBodySmRegular,
+                color = ElementTheme.colors.textSecondary,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@PreviewsDayNight
+@Composable
+internal fun SyncStatusTitlePreview() = ElementPreview {
+    SyncStatusTitle(status = SyncStatus(kind = SyncStatus.Kind.Connecting, lastMessage = "01:52"))
+}

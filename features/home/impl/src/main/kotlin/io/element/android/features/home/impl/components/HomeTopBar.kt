@@ -41,10 +41,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -143,7 +145,10 @@ fun HomeTopBar(
                     }
                     HomeNavigationBarItem.Spaces -> null
                 }
-                if (displayTitle != null) {
+                if (displayTitle != null && syncStatus != null && syncStatus.kind != SyncStatus.Kind.UpToDate &&
+                    spaceFiltersState !is SpaceFiltersState.Selected) {
+                    SyncStatusTitle(status = syncStatus)
+                } else if (displayTitle != null) {
                     val style = when (spaceFiltersState) {
                         // Space name
                         is SpaceFiltersState.Selected -> ElementTheme.typography.fontHeadingSmMedium
@@ -186,25 +191,33 @@ fun HomeTopBar(
         if (displayFilters) {
             TopAppBarScrollBehaviorLayout(scrollBehavior = scrollBehavior) {
                 Column {
-                    if (syncStatus != null) {
-                        SyncStatusLine(
-                            status = syncStatus,
-                            modifier = Modifier.padding(contentPadding).padding(start = 16.dp, end = 16.dp, bottom = 4.dp),
-                        )
-                    }
+                    // Like Telegram, only the inbox tabs show by default; the filters fold out from the end of the row.
+                    var showFilters by rememberSaveable { mutableStateOf(false) }
                     if (inboxState != null) {
                         InboxTabs(
                             state = inboxState,
                             onSelectInbox = onSelectInbox,
-                            modifier = Modifier.padding(contentPadding).padding(bottom = 8.dp),
+                            modifier = Modifier.padding(contentPadding).padding(end = 4.dp, bottom = 4.dp),
+                            trailing = {
+                                IconButton(onClick = { showFilters = !showFilters }) {
+                                    Icon(
+                                        imageVector = CompoundIcons.ChevronDown(),
+                                        contentDescription = stringResource(R.string.screen_roomlist_filters),
+                                        tint = if (filtersState.hasAnyFilterSelected) ElementTheme.colors.iconAccentPrimary else ElementTheme.colors.iconSecondary,
+                                        modifier = Modifier.rotate(if (showFilters) 180f else 0f),
+                                    )
+                                }
+                            },
                         )
                     }
-                    RoomListFiltersView(
-                        state = filtersState,
-                        modifier = Modifier
-                            .padding(bottom = 16.dp)
-                            .padding(contentPadding)
-                    )
+                    if (inboxState == null || showFilters || filtersState.hasAnyFilterSelected) {
+                        RoomListFiltersView(
+                            state = filtersState,
+                            modifier = Modifier
+                                .padding(bottom = if (inboxState == null) 16.dp else 8.dp)
+                                .padding(contentPadding)
+                        )
+                    }
                 }
             }
         }
