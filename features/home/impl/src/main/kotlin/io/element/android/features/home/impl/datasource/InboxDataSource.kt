@@ -37,6 +37,17 @@ private const val ALL_ROOMS_PAGE_SIZE = 10_000
 // The topic of the personal space each mautrix bridge creates for its user, e.g. "Your Telegram bridged chats - name".
 private val BRIDGE_SPACE_TOPIC = Regex("^Your (.+?) bridged chats(?: - (.+))?")
 
+// The users each mautrix bridge puppets, e.g. @telegram_123:server, and its bot, e.g. @telegrambot:server, by the
+// network name the bridge gives its space.
+private val BRIDGE_USER = Regex("^@(telegram|whatsapp|signal|instagram|messenger)(?:_.+|bot):")
+private val NETWORK_BY_BRIDGE = mapOf(
+    "telegram" to "Telegram",
+    "whatsapp" to "WhatsApp",
+    "signal" to "Signal",
+    "instagram" to "Instagram",
+    "messenger" to "Facebook Messenger",
+)
+
 /**
  * The inboxes and the rooms in each of them.
  *
@@ -96,7 +107,8 @@ class InboxDataSource(
         }
         .distinctUntilChanged()
 
-    val inboxesFlow: Flow<Inboxes> = combine(bridgedRoomIdsFlow, allRoomList.summaries) { bridgedRoomIds, rooms ->
+    val inboxesFlow: Flow<Inboxes> = combine(bridgedRoomIdsFlow, allRoomList.summaries) { spaceRoomIds, rooms ->
+        val bridgedRoomIds = spaceRoomIds.withRoomsOfBridgeUsers(rooms)
         if (bridgedRoomIds.isEmpty()) return@combine Inboxes.NONE
         val allBridgedRoomIds = bridgedRoomIds.values.flatten().toSet()
         // Like in Telegram, a bridged chat without any message, e.g. a Messenger message request with no history,
@@ -137,6 +149,32 @@ class InboxDataSource(
         .map { rooms -> rooms.maxOfOrNull { it.latestEventTimestamp ?: 0L }?.takeIf { it > 0 } }
         .flowOn(coroutineDispatchers.computation)
         .distinctUntilChanged()
+
+    /**
+     * Adds the rooms the bridges' spaces don't list yet, by their creator or members: right after signing in, the spaces
+     * come later than their rooms, which looked like Matrix rooms until then. A network with several accounts can't
+     * tell which account a room is of, so its rooms wait for the spaces.
+     */
+    private fun Map<String, Set<RoomId>>.withRoomsOfBridgeUsers(rooms: List<RoomSummary>): Map<String, Set<RoomId>> {
+        val inSpaces = values.flatten().toSet()
+        val result = mapValues { it.value.toMutableSet() }.toMutableMap()
+        for (room in rooms) {
+            if (room.info.isSpace || room.roomId in inSpaces) continue
+            // The bridge's bot creates its portals; a chat without a name also shows who's in it.
+            val bridge = (room.info.creators + room.info.heroes.map { it.userId })
+                .firstNotNullOfOrNull { BRIDGE_USER.find(it.value)?.groupValues?.get(1) }
+                ?: continue
+            val network = NETWORK_BY_BRIDGE.getValue(bridge)
+            val inboxes = keys.filter { it == network || it.startsWith("$network · ") }
+            val inbox = when (inboxes.size) {
+                0 -> network
+                1 -> inboxes.single()
+                else -> continue
+            }
+            result.getOrPut(inbox) { mutableSetOf() }.add(room.roomId)
+        }
+        return result
+    }
 
     /**
      * The rooms in a space and in the spaces nested in it: the bridge puts the topics of a Telegram forum
