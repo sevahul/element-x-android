@@ -8,6 +8,7 @@
 
 package io.element.android.features.preferences.impl.root
 
+import io.element.android.features.preferences.impl.accounts.BridgeAccess
 import io.element.android.features.preferences.impl.TelematSettings
 import io.element.android.libraries.preferences.api.store.PhotoGroupDisplay
 import androidx.compose.runtime.Composable
@@ -81,6 +82,9 @@ class PreferencesRootPresenter(
         val whatsAppMediaRecoveryState by whatsAppMediaRecovery.stateFlow.collectAsState()
         val photoGroups by remember { appPreferencesStore.getPhotoGroupDisplayFlow() }.collectAsState(PhotoGroupDisplay.Auto)
         val sendVoiceTranscript by remember { appPreferencesStore.getSendVoiceTranscriptFlow() }.collectAsState(false)
+        val bridgeAccess by produceState<BridgeAccess?>(null) {
+            value = sessionStore.getSession(matrixClient.sessionId.value)?.let { BridgeAccess(it.homeserverUrl, it.accessToken) }
+        }
         LaunchedEffect(Unit) {
             // The settings may have been changed on another device or in the web app.
             TelematSettings.pull(matrixClient, appPreferencesStore)
@@ -189,6 +193,7 @@ class PreferencesRootPresenter(
             messageTextSize = messageTextSize,
             photoGroups = PhotoGroupOption.of(photoGroups),
             sendVoiceTranscript = sendVoiceTranscript,
+            bridgeAccess = bridgeAccess,
             availableThemeOptions = availableThemeOptions,
             version = remember { versionFormatter.get() },
             isMultiAccountEnabled = isMultiAccountEnabled,

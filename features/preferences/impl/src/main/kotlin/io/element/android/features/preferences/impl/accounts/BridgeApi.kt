@@ -1,0 +1,112 @@
+/*
+ * Copyright (c) 2026 Vsevolod Hulchuk.
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
+ * Please see LICENSE files in the repository root for full details.
+ */
+
+package io.element.android.features.preferences.impl.accounts
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
+
+/** What the Accounts screen needs to reach the bridges: the homeserver and the user's token. */
+data class BridgeAccess(val homeserverUrl: String, val accessToken: String)
+
+/** The messengers Telemat bridges, by the name the homeserver knows each bridge by. */
+val NETWORKS = listOf(
+    "telegram" to "Telegram",
+    "whatsapp" to "WhatsApp",
+    "instagram" to "Instagram",
+    "messenger" to "Messenger",
+    "signal" to "Signal",
+)
+
+data class BridgeLoginFlow(val id: String, val name: String, val description: String)
+
+data class BridgeLogin(val id: String, val name: String, val state: String?)
+
+/**
+ * A step of a bridge's login, as the bridge describes it (bridgev2 provisioning v3): a form, cookies from a website,
+ * something to show while waiting for the phone, or done.
+ */
+class BridgeLoginStep(val json: JSONObject) {
+    val loginId: String = json.optString("login_id")
+    val type: String = json.optString("type")
+    val stepId: String = json.optString("step_id")
+    val instructions: String = json.opt("instructions").asText()
+    val inputFields: List<JSONObject> = json.optJSONObject("user_input")?.optJSONArray("fields").objects()
+    val cookies: JSONObject? = json.optJSONObject("cookies")
+    val display: JSONObject? = json.optJSONObject("display_and_wait")
+}
+
+/**
+ * The bridges' login API, reached through the homeserver's bridge_login module (telemat-server), with the user's
+ * own token, which the bridges check with the homeserver.
+ */
+class BridgeApi(private val access: BridgeAccess) {
+    // A step shown while waiting for the phone holds the request until something happens there.
+    private val client = OkHttpClient.Builder().readTimeout(5, TimeUnit.MINUTES).build()
+
+    suspend fun logins(bridge: String): List<BridgeLogin> =
+        call(bridge, "/v3/whoami").optJSONArray("logins").objects().map { login ->
+            BridgeLogin(
+                id = login.optString("id"),
+                name = login.optString("name").ifEmpty { login.optString("id") },
+                state = login.optJSONObject("state")?.optString("state_event")?.takeIf { it.isNotEmpty() },
+            )
+        }
+
+    suspend fun flows(bridge: String): List<BridgeLoginFlow> =
+        call(bridge, "/v3/login/flows").optJSONArray("flows").objects().map { flow ->
+            BridgeLoginFlow(flow.optString("id"), flow.opt("name").asText(), flow.opt("description").asText())
+        }
+
+    suspend fun start(bridge: String, flowId: String) = BridgeLoginStep(call(bridge, "/v3/login/start/${flowId.encoded()}", JSONObject()))
+
+    /** Answers a step: a form's fields or the cookies, or nothing to wait on a step shown on screen. */
+    suspend fun submit(bridge: String, step: BridgeLoginStep, fields: Map<String, String> = emptyMap()) = BridgeLoginStep(
+        call(bridge, "/v3/login/step/${step.loginId.encoded()}/${step.stepId.encoded()}/${step.type}", JSONObject(fields))
+    )
+
+    suspend fun cancel(bridge: String, step: BridgeLoginStep) {
+        runCatching { call(bridge, "/v3/login/cancel/${step.loginId.encoded()}", JSONObject()) }
+    }
+
+    suspend fun logout(bridge: String, loginId: String) {
+        call(bridge, "/v3/logout/${loginId.encoded()}", JSONObject())
+    }
+
+    private suspend fun call(bridge: String, path: String, body: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
+        val url = access.homeserverUrl.trimEnd('/') + "/_synapse/client/telemat/bridge?bridge=${bridge.encoded()}&path=${path.encoded()}"
+        val request = Request.Builder()
+            .url(url)
+            .header("Authorization", "Bearer ${access.accessToken}")
+            .apply { if (body != null) post(body.toString().toRequestBody("application/json".toMediaType())) }
+            .build()
+        client.newCall(request).execute().use { response ->
+            val json = runCatching { JSONObject(response.body.string()) }.getOrDefault(JSONObject())
+            if (!response.isSuccessful) error(json.optString("error").ifEmpty { "The bridge answered ${response.code}" })
+            json
+        }
+    }
+}
+
+private fun String.encoded(): String = URLEncoder.encode(this, "UTF-8")
+
+/** A text of the API: a plain string, or a localisable message with its text. */
+internal fun Any?.asText(): String = when (this) {
+    is String -> this
+    is JSONObject -> optString("text").ifEmpty { optString("message") }
+    else -> ""
+}
+
+internal fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }

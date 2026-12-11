@@ -8,6 +8,7 @@
 
 package io.element.android.features.preferences.impl.root
 
+import io.element.android.features.preferences.impl.accounts.BridgeAccess
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.res.stringResource
@@ -27,6 +28,8 @@ data class PreferencesRootState(
     val messageTextSize: Int,
     val photoGroups: PhotoGroupOption = PhotoGroupOption.Auto,
     val sendVoiceTranscript: Boolean = false,
+    /** For the Accounts screen to reach the bridges: null until the session is read. */
+    val bridgeAccess: BridgeAccess? = null,
     val preferencesAccountState: PreferencesAccountState,
     val availableThemeOptions: ImmutableList<ThemeOption>,
     val userStatusState: UserStatusState?,

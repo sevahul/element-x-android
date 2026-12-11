@@ -8,6 +8,7 @@
 
 package io.element.android.features.preferences.impl.root
 
+import io.element.android.features.preferences.impl.accounts.AccountsDialog
 import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
@@ -107,6 +108,18 @@ fun PreferencesRootView(
                     },
                 matrixUser = state.myUser,
             )
+            // Telemat: the messengers connected through the bridges, without a chat with each bridge's bot.
+            var showAccounts by rememberSaveable { mutableStateOf(false) }
+            ListItem(
+                content = { Text(stringResource(id = R.string.screen_settings_accounts)) },
+                supportingContent = { Text(stringResource(id = R.string.screen_settings_accounts_description)) },
+                leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Link())),
+                onClick = { showAccounts = true },
+            )
+            val bridgeAccess = state.bridgeAccess
+            if (showAccounts && bridgeAccess != null) {
+                AccountsDialog(access = bridgeAccess, onDismiss = { showAccounts = false })
+            }
             var showShareContact by rememberSaveable { mutableStateOf(false) }
             ListItem(
                 content = { Text(stringResource(id = R.string.screen_share_contact_title)) },
