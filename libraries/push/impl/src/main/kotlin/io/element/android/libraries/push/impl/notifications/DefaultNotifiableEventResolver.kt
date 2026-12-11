@@ -472,7 +472,7 @@ class DefaultNotifiableEventResolver(
                         URLEncoder.encode(roomId.value, "UTF-8") + "/event/" + URLEncoder.encode(id.value, "UTF-8")
                     val request = Request.Builder().url(url).header("Authorization", "Bearer ${session.accessToken}").build()
                     return httpClient.newCall(request).execute().use { response ->
-                        if (response.isSuccessful) JSONObject(response.body.string()) else null
+                        if (response.isSuccessful) response.body?.string()?.let(::JSONObject) else null
                     }
                 }
                 val reaction = get(eventId) ?: return@runCatchingExceptions null
