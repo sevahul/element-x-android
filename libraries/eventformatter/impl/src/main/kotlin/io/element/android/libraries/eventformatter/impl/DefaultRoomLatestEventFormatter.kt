@@ -180,10 +180,32 @@ class DefaultRoomLatestEventFormatter(
                 messageType.body.prefixWith(sp.getString(CommonStrings.common_gallery))
             }
             is NoticeMessageType -> {
-                messageType.body
+                bridgeFailurePreview(messageType.body) ?: messageType.body
             }
         }
         return message.prefixIfNeeded(senderDisambiguatedDisplayName, isDmRoom, isOutgoing)
+    }
+
+    /**
+     * A short preview for a bridge's notice that some media couldn't be bridged, e.g. "Failed to bridge photo, please
+     * view it on the WhatsApp app" -> "Image · not bridged", which says what was sent without the technical part.
+     */
+    private fun bridgeFailurePreview(body: String): String? {
+        val kind = BRIDGE_FAILURE.find(body)?.groupValues?.get(1) ?: return null
+        val type = when {
+            kind.startsWith("photo") || kind.startsWith("image") -> sp.getString(CommonStrings.common_image)
+            kind.startsWith("video") -> sp.getString(CommonStrings.common_video)
+            kind.startsWith("sticker") -> sp.getString(CommonStrings.common_sticker)
+            kind.startsWith("voice") -> sp.getString(CommonStrings.common_voice_message)
+            kind.startsWith("audio") -> sp.getString(CommonStrings.common_audio)
+            kind.startsWith("file") || kind.startsWith("document") -> sp.getString(CommonStrings.common_file)
+            else -> kind.replaceFirstChar { it.uppercase() }
+        }
+        return "$type · " + sp.getString(R.string.common_not_bridged)
+    }
+
+    private companion object {
+        val BRIDGE_FAILURE = Regex("^Failed to (?:bridge|download|reupload) ([a-z ]+?)(?:,| after|:| from|\\.|$)")
     }
 
     private fun CharSequence.prefixIfNeeded(
