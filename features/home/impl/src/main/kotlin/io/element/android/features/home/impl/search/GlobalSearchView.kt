@@ -7,7 +7,9 @@
 
 package io.element.android.features.home.impl.search
 
+import io.element.android.features.home.impl.inbox.Inbox
 import io.element.android.features.home.impl.inbox.InboxBadgedAvatar
+import io.element.android.features.home.impl.inbox.title
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -49,6 +51,9 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -123,6 +128,7 @@ fun GlobalSearchView(
     state: GlobalSearchState,
     onSelectSearchResult: (RoomId, EventId?) -> Unit,
     modifier: Modifier = Modifier,
+    inboxes: SearchInboxes? = null,
 ) {
     BackHandler(enabled = state.isSearchActive) {
         state.eventSink(GlobalSearchEvent.ToggleSearchVisibility)
@@ -136,6 +142,7 @@ fun GlobalSearchView(
         Column(modifier = modifier) {
             GlobalSearchContent(
                 state = state,
+                inboxes = inboxes,
                 onBackButtonClick = {
                     state.eventSink(GlobalSearchEvent.ToggleSearchVisibility)
                 },
@@ -153,15 +160,19 @@ fun GlobalSearchView(
 @Composable
 private fun GlobalSearchContent(
     state: GlobalSearchState,
+    inboxes: SearchInboxes?,
     onBackButtonClick: () -> Unit,
     onClickLearnMore: () -> Unit,
     onSelectSearchResult: (RoomId, EventId?) -> Unit,
 ) {
+    // Search starts in the inbox open in the room list. Switching inbox filters the results already found.
+    var selectedInboxKey by rememberSaveable { mutableStateOf(inboxes?.opened?.key ?: Inbox.All.key) }
+    val selectedInbox = Inbox.fromKey(selectedInboxKey).takeIf { inboxes != null && it in inboxes.inboxes } ?: Inbox.All
     Scaffold(
         topBar = {
             TopAppBar(
                 navigationIcon = { BackButton(onClick = onBackButtonClick) },
-                title = { SearchTopAppBarContent(state = state) }
+                title = { SearchTopAppBarContent(state = state, inbox = selectedInbox) }
             )
         },
         contentWindowInsets = scaffoldScrollableContentInsets,
@@ -171,11 +182,26 @@ private fun GlobalSearchContent(
         ) {
             HorizontalDivider(color = ElementTheme.colors.borderInteractivePrimary)
 
+            if (inboxes != null) {
+                SearchInboxSelector(
+                    inboxes = inboxes.inboxes,
+                    selected = selectedInbox,
+                    onSelect = { selectedInboxKey = it.key },
+                )
+            }
+
             SearchTargetSelector(state = state)
 
+            val allResults = state.results.dataOrNull()
+            val results = allResults?.inInbox(selectedInbox, inboxes?.roomInboxes)
             val lazyListState = rememberLazyListState()
+            val currentResultCounts by rememberUpdatedState((results?.size ?: 0) to (allResults?.size ?: 0))
             OnVisibleRangeChangeEffect(lazyListState) { visibleRange ->
-                state.eventSink(GlobalSearchEvent.UpdateVisibleRange(visibleRange))
+                val (shown, all) = currentResultCounts
+                // The presenter loads more messages when the end of all its results is in view: with an inbox
+                // selected, that is when the end of the results of the inbox is.
+                val range = if (shown < all && visibleRange.last >= shown - 10) visibleRange.first..all else visibleRange
+                state.eventSink(GlobalSearchEvent.UpdateVisibleRange(range))
             }
 
             val isLoadingAlpha by animateFloatAsState(if (state.results.isLoading()) 1f else 0f)
@@ -185,7 +211,6 @@ private fun GlobalSearchContent(
                 contentPadding = lazyColumnContentPadding,
                 state = lazyListState,
             ) {
-                val results = state.results.dataOrNull()
                 val historyResults = state.history.dataOrNull()?.toImmutableList() ?: persistentListOf()
 
                 item {
@@ -209,6 +234,11 @@ private fun GlobalSearchContent(
                     } else {
                         startSearching()
                     }
+                    allResults != null && results?.isEmpty() == true && allResults.size > 0 -> noResultsInInbox(
+                        inbox = selectedInbox,
+                        allResultsCount = allResults.size,
+                        onShowAllInboxes = { selectedInboxKey = Inbox.All.key },
+                    )
                     results?.isEmpty() == true -> {
                         val query = state.queryState.text.toString()
                         when (state.currentTarget) {
@@ -302,7 +332,7 @@ private fun LearnMoreBottomSheet(
 }
 
 @Composable
-private fun SearchTopAppBarContent(state: GlobalSearchState) {
+private fun SearchTopAppBarContent(state: GlobalSearchState, inbox: Inbox) {
     // The stateSaver will keep the selection state when returning to this UI
     val focusRequester = remember { FocusRequester() }
     val searchLabel = stringResource(CommonStrings.action_search)
@@ -313,6 +343,13 @@ private fun SearchTopAppBarContent(state: GlobalSearchState) {
             .semantics { contentDescription = searchLabel },
         state = state.queryState,
         lineLimits = TextFieldLineLimits.SingleLine,
+        placeholder = {
+            Text(
+                text = if (inbox == Inbox.All) searchLabel else stringResource(R.string.screen_search_in_inbox, inbox.title()),
+                color = ElementTheme.colors.textPlaceholder,
+                maxLines = 1,
+            )
+        },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActionHandler { performDefault ->
             state.eventSink(GlobalSearchEvent.SaveQueryToHistory)
@@ -546,6 +583,33 @@ private fun LazyListScope.searchResultItems(
             results = results.results,
             onSearchResultSelected = onSearchResultSelected,
         )
+    }
+}
+
+private fun LazyListScope.noResultsInInbox(
+    inbox: Inbox,
+    allResultsCount: Int,
+    onShowAllInboxes: () -> Unit,
+) {
+    item {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.screen_search_no_results_in_inbox, inbox.title()),
+                style = ElementTheme.typography.fontBodyLgMedium,
+                color = ElementTheme.colors.textSecondary,
+            )
+            Button(
+                text = stringResource(R.string.screen_search_show_all_inboxes, allResultsCount),
+                onClick = onShowAllInboxes,
+                size = ButtonSize.Medium,
+            )
+        }
     }
 }
 

@@ -54,6 +54,7 @@ import io.element.android.features.home.impl.roomlist.RoomListEvent
 import io.element.android.features.home.impl.roomlist.RoomListState
 import io.element.android.features.home.impl.search.GlobalSearchEvent
 import io.element.android.features.home.impl.search.GlobalSearchView
+import io.element.android.features.home.impl.search.SearchInboxes
 import io.element.android.features.home.impl.search.RoomListSearchView
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersEvent
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersState
@@ -80,6 +81,7 @@ import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.ui.strings.CommonStrings
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 
 @Composable
@@ -152,11 +154,20 @@ fun HomeView(
             onSwitchToAccount = onSwitchToAccount,
         )
 
-        // Search looks through every inbox: the badges tell the chats with the same name apart.
+        // Search starts in the open inbox and can switch to any other: the badges tell the chats with the same name apart.
         CompositionLocalProvider(LocalRoomInboxes provides state.inboxState?.roomInboxes) {
         if (state.globalSearchState.isEnabled) {
             GlobalSearchView(
                 state = state.globalSearchState,
+                inboxes = state.inboxState?.let { inboxState ->
+                    inboxState.roomInboxes?.let { roomInboxes ->
+                        SearchInboxes(
+                            inboxes = inboxState.inboxes.map { it.inbox }.toImmutableList(),
+                            opened = inboxState.selected,
+                            roomInboxes = roomInboxes,
+                        )
+                    }
+                },
                 onSelectSearchResult = { roomId, eventId -> if (firstThrottler.canHandle()) onRoomClick(roomId, eventId) },
                 modifier = Modifier
                     .fillMaxSize()

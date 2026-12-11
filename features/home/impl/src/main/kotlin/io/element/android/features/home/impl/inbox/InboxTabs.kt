@@ -135,7 +135,7 @@ private fun InboxTab(
 }
 
 @Composable
-private fun Inbox.title(): String = when (this) {
+internal fun Inbox.title(): String = when (this) {
     Inbox.All -> stringResource(R.string.screen_roomlist_inbox_all)
     Inbox.Matrix -> stringResource(R.string.screen_roomlist_inbox_matrix)
     // The bridge calls Messenger "Facebook Messenger": too long for a tab.
