@@ -29,6 +29,7 @@ import okhttp3.RequestBody.Companion.asRequestBody
 import org.json.JSONObject
 import timber.log.Timber
 import java.io.File
+import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 sealed interface Transcription {
@@ -41,8 +42,15 @@ sealed interface Transcription {
 /** The transcriptions of the room's voice messages, for the timeline to show under them. */
 val LocalVoiceTranscriptions = staticCompositionLocalOf<StateFlow<Map<EventId, Transcription>>?> { null }
 
+/** The transcriber of the room, for the timeline to transcribe voice messages as they're shown. */
+val LocalVoiceTranscriber = staticCompositionLocalOf<VoiceTranscriber?> { null }
+
 // Served by the homeserver's stt_proxy Synapse module, which passes the audio to a Whisper service next to it.
 private const val TRANSCRIBE_PATH = "/_synapse/client/stt/transcribe"
+
+// The texts the homeserver keeps: it transcribes new voice messages of unencrypted rooms as they arrive, and keeps
+// the ones clients transcribed, so each message is only transcribed once.
+private const val TRANSCRIPT_PATH = "/_synapse/client/stt/transcript"
 
 /**
  * Turns voice and video messages into text with the homeserver's speech-to-text service, like Telegram's "Transcribe".
@@ -64,7 +72,34 @@ class VoiceTranscriber(
     private val transcriptions = MutableStateFlow<Map<EventId, Transcription>>(emptyMap())
     val transcriptionsFlow: StateFlow<Map<EventId, Transcription>> = transcriptions.asStateFlow()
 
-    suspend fun transcribe(eventId: EventId, mediaSource: MediaSource, mimeType: String, filename: String) {
+    /**
+     * Shows the text of a voice message as soon as it's shown, like Telegram Premium: the one the homeserver keeps,
+     * or a new transcription, which the homeserver then keeps. Failures are left out, the message menu can retry.
+     */
+    suspend fun autoTranscribe(eventId: EventId, mediaSource: MediaSource, mimeType: String, filename: String) {
+        if (eventId in transcriptions.value || !autoRequested.add(eventId)) return
+        val cached = runCatching {
+            val session = sessionStore.getSession(sessionId.value) ?: error("No session")
+            withContext(dispatchers.io) {
+                val request = Request.Builder()
+                    .url(session.homeserverUrl.trimEnd('/') + TRANSCRIPT_PATH + "?event_id=" + URLEncoder.encode(eventId.value, "UTF-8"))
+                    .header("Authorization", "Bearer ${session.accessToken}")
+                    .build()
+                httpClient.newCall(request).execute().use { response ->
+                    if (response.isSuccessful) JSONObject(response.body.string()).getString("text") else null
+                }
+            }
+        }.getOrNull()
+        if (cached != null) {
+            transcriptions.update { it + (eventId to Transcription.Done(cached)) }
+        } else {
+            transcribe(eventId, mediaSource, mimeType, filename, quiet = true)
+        }
+    }
+
+    private val autoRequested = java.util.Collections.synchronizedSet(HashSet<EventId>())
+
+    suspend fun transcribe(eventId: EventId, mediaSource: MediaSource, mimeType: String, filename: String, quiet: Boolean = false) {
         if (transcriptions.value[eventId] is Transcription.Loading || transcriptions.value[eventId] is Transcription.Done) return
         Timber.i("Transcribing $eventId")
         transcriptions.update { it + (eventId to Transcription.Loading) }
@@ -75,6 +110,8 @@ class VoiceTranscriber(
                     val request = Request.Builder()
                         .url(session.homeserverUrl.trimEnd('/') + TRANSCRIBE_PATH)
                         .header("Authorization", "Bearer ${session.accessToken}")
+                        // The homeserver keeps the text for the message, and returns it if it already has it.
+                        .header("X-Event-Id", eventId.value)
                         .post(File(mediaFile.path()).asRequestBody(mimeType.toMediaTypeOrNull()))
                         .build()
                     httpClient.newCall(request).execute().use { response ->
@@ -83,6 +120,11 @@ class VoiceTranscriber(
                     }
                 }
             }
+        }
+        if (quiet && result.isFailure) {
+            transcriptions.update { it - eventId }
+            Timber.w(result.exceptionOrNull(), "Failed to transcribe voice message")
+            return
         }
         transcriptions.update { map ->
             map + (eventId to result.fold(onSuccess = { Transcription.Done(it) }, onFailure = { Transcription.Failed(it.message ?: it::class.java.simpleName) }))

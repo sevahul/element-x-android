@@ -47,6 +47,7 @@ import io.element.android.features.messages.impl.timeline.components.customreact
 import io.element.android.features.messages.impl.timeline.di.LocalTimelineItemPresenterFactories
 import io.element.android.features.messages.impl.timeline.di.TimelineItemPresenterFactories
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
+import io.element.android.features.messages.impl.voicemessages.transcription.LocalVoiceTranscriber
 import io.element.android.features.messages.impl.voicemessages.transcription.LocalVoiceTranscriptions
 import io.element.android.features.messages.impl.voicemessages.transcription.VoiceTranscriber
 import io.element.android.features.roommembermoderation.api.ModerationAction
@@ -293,6 +294,7 @@ class ThreadedMessagesNode(
         CompositionLocalProvider(
             LocalTimelineItemPresenterFactories provides timelineItemPresenterFactories,
             LocalVoiceTranscriptions provides voiceTranscriber.transcriptionsFlow,
+            LocalVoiceTranscriber provides voiceTranscriber,
         ) {
             // Only display the actual UI and lifecycle logic if the presenter is loaded
             presenter?.present()?.let { state ->

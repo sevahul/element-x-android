@@ -46,6 +46,7 @@ import io.element.android.features.messages.impl.timeline.components.customreact
 import io.element.android.features.messages.impl.timeline.di.LocalTimelineItemPresenterFactories
 import io.element.android.features.messages.impl.timeline.di.TimelineItemPresenterFactories
 import io.element.android.features.messages.impl.timeline.model.TimelineItem
+import io.element.android.features.messages.impl.voicemessages.transcription.LocalVoiceTranscriber
 import io.element.android.features.messages.impl.voicemessages.transcription.LocalVoiceTranscriptions
 import io.element.android.features.messages.impl.voicemessages.transcription.VoiceTranscriber
 import io.element.android.features.roommembermoderation.api.ModerationAction
@@ -281,6 +282,7 @@ class MessagesNode(
             LocalTimelineItemPresenterFactories provides timelineItemPresenterFactories,
             LocalEventContentValidationState provides eventContentValidationCache,
             LocalVoiceTranscriptions provides voiceTranscriber.transcriptionsFlow,
+            LocalVoiceTranscriber provides voiceTranscriber,
         ) {
             val state = presenter.present()
 
