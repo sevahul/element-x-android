@@ -68,6 +68,7 @@ class RustScheduledMessagesService(
                         delayMs = (sendAtMillis - System.currentTimeMillis()).coerceAtLeast(1_000L).toULong(),
                     )
                 }
+                Unit
             }
         }.onSuccess { refresh() }
 
