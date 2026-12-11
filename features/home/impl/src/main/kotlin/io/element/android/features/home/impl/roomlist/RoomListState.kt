@@ -105,6 +105,10 @@ data class SyncStatus(
     enum class Kind {
         UpToDate,
         Connecting,
+        // Pulled down to refresh: the sync is restarting.
+        Refreshing,
+        // Up to date after a refresh, shown for a moment.
+        JustRefreshed,
         Offline,
     }
 }

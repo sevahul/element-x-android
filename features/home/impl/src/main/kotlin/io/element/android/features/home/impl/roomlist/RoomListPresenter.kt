@@ -78,6 +78,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -88,6 +89,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 private const val ARCHIVED_NAMES_SHOWN = 5
 private val REFRESH_TIMEOUT = 15.seconds
+private const val MIN_REFRESH_MS = 1_000L
+private const val JUST_REFRESHED_MS = 2_500L
 
 @Inject
 class RoomListPresenter(
@@ -141,17 +144,22 @@ class RoomListPresenter(
         val syncState by syncService.syncState.collectAsState()
         val syncIndicator by client.roomListService.syncIndicator.collectAsState()
         val lastMessageTimestamp by remember { inboxDataSource.lastMessageTimestampFlow }.collectAsState(null)
+        var isRefreshing by remember { mutableStateOf(false) }
+        // Shown for a moment after a refresh, so pulling down always ends with an answer.
+        var isJustRefreshed by remember { mutableStateOf(false) }
         val syncStatus = SyncStatus(
             kind = when {
                 syncState == SyncState.Offline -> SyncStatus.Kind.Offline
-                syncState == SyncState.Running && syncIndicator == RoomListService.SyncIndicator.Hide -> SyncStatus.Kind.UpToDate
+                isRefreshing -> SyncStatus.Kind.Refreshing
+                syncState == SyncState.Running && syncIndicator == RoomListService.SyncIndicator.Hide ->
+                    if (isJustRefreshed) SyncStatus.Kind.JustRefreshed else SyncStatus.Kind.UpToDate
                 else -> SyncStatus.Kind.Connecting
             },
             lastMessage = lastMessageTimestamp?.let { dateFormatter.format(it, DateFormatterMode.TimeOrDate, useRelative = true) },
         )
-        var isRefreshing by remember { mutableStateOf(false) }
         LaunchedEffect(isRefreshing) {
             if (!isRefreshing) return@LaunchedEffect
+            val startedAt = System.currentTimeMillis()
             // Restart the sync, which also gets it out of an error or a stuck request.
             syncService.stopSync()
             syncService.startSync()
@@ -159,7 +167,16 @@ class RoomListPresenter(
                 syncService.syncState.first { it == SyncState.Running }
                 client.roomListService.syncIndicator.first { it == RoomListService.SyncIndicator.Hide }
             }
+            // A refresh that's done at once would look like nothing happened.
+            delay((MIN_REFRESH_MS - (System.currentTimeMillis() - startedAt)).coerceAtLeast(0))
+            isJustRefreshed = true
             isRefreshing = false
+        }
+        LaunchedEffect(isJustRefreshed) {
+            if (isJustRefreshed) {
+                delay(JUST_REFRESHED_MS)
+                isJustRefreshed = false
+            }
         }
         val archivedRooms by remember { roomListDataSource.archivedRoomsFlow }.collectAsState(emptyList())
 

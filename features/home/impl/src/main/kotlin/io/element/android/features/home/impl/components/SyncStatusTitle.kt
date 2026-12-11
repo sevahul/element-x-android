@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
+import io.element.android.libraries.designsystem.theme.components.Icon
+import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.home.impl.R
 import io.element.android.features.home.impl.roomlist.SyncStatus
 import io.element.android.libraries.designsystem.preview.ElementPreview
@@ -38,15 +40,24 @@ internal fun SyncStatusTitle(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (status.kind == SyncStatus.Kind.Connecting) {
+            if (status.kind == SyncStatus.Kind.Connecting || status.kind == SyncStatus.Kind.Refreshing) {
                 CircularProgressIndicator(
                     modifier = Modifier.size(16.dp),
                     strokeWidth = 2.dp,
+                )
+            } else if (status.kind == SyncStatus.Kind.JustRefreshed) {
+                Icon(
+                    imageVector = CompoundIcons.CheckCircleSolid(),
+                    contentDescription = null,
+                    tint = ElementTheme.colors.iconSuccessPrimary,
+                    modifier = Modifier.size(16.dp),
                 )
             }
             Text(
                 text = when (status.kind) {
                     SyncStatus.Kind.Offline -> stringResource(R.string.screen_roomlist_sync_offline)
+                    SyncStatus.Kind.Refreshing -> stringResource(R.string.screen_roomlist_sync_refreshing)
+                    SyncStatus.Kind.JustRefreshed -> stringResource(R.string.screen_roomlist_sync_up_to_date)
                     SyncStatus.Kind.UpToDate,
                     SyncStatus.Kind.Connecting -> stringResource(R.string.screen_roomlist_sync_connecting)
                 },

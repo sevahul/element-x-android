@@ -19,4 +19,6 @@
     <string name="screen_search_in_inbox">Search in %1$s</string>
     <string name="screen_search_no_results_in_inbox">Nothing in %1$s</string>
     <string name="screen_search_show_all_inboxes">Show %1$d from all inboxes</string>
+    <string name="screen_roomlist_sync_refreshing">Updating…</string>
+    <string name="screen_roomlist_sync_up_to_date">Up to date</string>
 </resources>
