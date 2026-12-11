@@ -67,6 +67,9 @@ import io.element.android.libraries.designsystem.components.button.BackButton
 import io.element.android.libraries.designsystem.preview.ElementPreview
 import io.element.android.libraries.designsystem.preview.PreviewsDayNight
 import io.element.android.libraries.designsystem.theme.components.FloatingActionButton
+import io.element.android.libraries.designsystem.theme.components.HorizontalFloatingToolbar
+import io.element.android.libraries.designsystem.theme.components.HorizontalFloatingToolbarItem
+import io.element.android.libraries.designsystem.theme.components.HorizontalFloatingToolbarSeparator
 import io.element.android.libraries.designsystem.theme.components.Icon
 import io.element.android.libraries.designsystem.theme.components.Scaffold
 import io.element.android.libraries.designsystem.theme.components.TopAppBar
@@ -79,6 +82,7 @@ import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.ui.strings.CommonStrings
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.launch
 
 @Composable
 fun HomeView(
@@ -269,21 +273,51 @@ private fun HomeScaffold(
             )
         },
         floatingActionButton = {
-            Column(horizontalAlignment = Alignment.End) {
+            val coroutineScope = rememberCoroutineScope()
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
             val availableUpdate = state.appUpdates.available
             if (availableUpdate != null && state.currentHomeNavigationBarItem == HomeNavigationBarItem.Chats) {
                 UpdateAppButton(release = availableUpdate, modifier = Modifier.padding(bottom = 12.dp))
             }
-            // Telemat: spaces are the tabs above the chats, like on the web, so there's no Chats/Spaces switch: only
-            // the button to start a chat.
-            HomeFloatingActionButton(
-                onClick = onStartChatClick,
-                contentDescription = CommonStrings.action_create_room,
+            HomeBottomBar(
+                // The Scaffold uses top-only insets so the scrollable content can go edge-to-edge behind the
+                // navigation bar, so the floating toolbar has to apply the bottom inset itself to avoid overlapping it.
                 modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
+                currentHomeNavigationBarItem = state.currentHomeNavigationBarItem,
+                onItemClick = { item ->
+                    // scroll to top if selecting the same item
+                    if (item == state.currentHomeNavigationBarItem) {
+                        val lazyListStateTarget = when (item) {
+                            HomeNavigationBarItem.Chats -> roomsLazyListState
+                            HomeNavigationBarItem.Spaces -> spacesLazyListState
+                        }
+                        coroutineScope.launch {
+                            if (lazyListStateTarget.firstVisibleItemIndex > 10) {
+                                lazyListStateTarget.scrollToItem(10)
+                            }
+                            // Also reset the scrollBehavior height offset as it's not triggered by programmatic scrolls
+                            scrollBehavior.state.heightOffset = 0f
+                            lazyListStateTarget.animateScrollToItem(0)
+                        }
+                    } else {
+                        state.eventSink(HomeEvent.SelectHomeNavigationBarItem(item))
+                    }
+                },
+                floatingActionButton = {
+                    when (state.currentHomeNavigationBarItem) {
+                        HomeNavigationBarItem.Chats -> {
+                            HomeFloatingActionButton(onStartChatClick, CommonStrings.action_create_room)
+                        }
+                        HomeNavigationBarItem.Spaces -> {
+                            HomeFloatingActionButton(onCreateSpaceClick, CommonStrings.action_create_space)
+                        }
+                    }
+                },
+                totalUnreadCount = state.totalUnreadCount.toInt(),
             )
             }
         },
-        floatingActionButtonPosition = FabPosition.End,
+        floatingActionButtonPosition = FabPosition.Center,
         contentWindowInsets = scaffoldScrollableContentInsets,
         content = { padding ->
             val outerPadding = PaddingValues(
@@ -361,6 +395,35 @@ private fun HomeFloatingActionButton(
             imageVector = CompoundIcons.Plus(),
             contentDescription = stringResource(id = contentDescription),
         )
+    }
+}
+
+@Composable
+private fun HomeBottomBar(
+    totalUnreadCount: Int,
+    currentHomeNavigationBarItem: HomeNavigationBarItem,
+    onItemClick: (HomeNavigationBarItem) -> Unit,
+    modifier: Modifier = Modifier,
+    floatingActionButton: (@Composable () -> Unit)?,
+) {
+    HorizontalFloatingToolbar(
+        floatingActionButton = floatingActionButton,
+        modifier = modifier
+            .zIndex(1f),
+    ) {
+        HomeNavigationBarItem.entries.forEachIndexed { index, item ->
+            if (index > 0) {
+                HorizontalFloatingToolbarSeparator()
+            }
+            val isSelected = currentHomeNavigationBarItem == item
+            HorizontalFloatingToolbarItem(
+                icon = item.icon(isSelected),
+                tooltipLabel = stringResource(item.labelRes),
+                isSelected = isSelected,
+                onClick = { onItemClick(item) },
+                counter = totalUnreadCount.takeIf { item == HomeNavigationBarItem.Chats && it > 0 }
+            )
+        }
     }
 }
 

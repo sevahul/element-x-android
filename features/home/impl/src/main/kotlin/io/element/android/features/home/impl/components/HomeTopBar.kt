@@ -191,16 +191,26 @@ fun HomeTopBar(
         if (displayFilters) {
             TopAppBarScrollBehaviorLayout(scrollBehavior = scrollBehavior) {
                 Column {
-                    // Telemat: the tabs, one per space, are the only filter, like the space bar on the web; the room list
-                    // filters only show without any space, or while one is still selected.
+                    // Like Telegram, only the inbox tabs show by default; the filters fold out from the end of the row.
+                    var showFilters by rememberSaveable { mutableStateOf(false) }
                     if (inboxState != null) {
                         InboxTabs(
                             state = inboxState,
                             onSelectInbox = onSelectInbox,
                             modifier = Modifier.padding(contentPadding).padding(end = 4.dp, bottom = 4.dp),
+                            trailing = {
+                                IconButton(onClick = { showFilters = !showFilters }) {
+                                    Icon(
+                                        imageVector = CompoundIcons.ChevronDown(),
+                                        contentDescription = stringResource(R.string.screen_roomlist_filters),
+                                        tint = if (filtersState.hasAnyFilterSelected) ElementTheme.colors.iconAccentPrimary else ElementTheme.colors.iconSecondary,
+                                        modifier = Modifier.rotate(if (showFilters) 180f else 0f),
+                                    )
+                                }
+                            },
                         )
                     }
-                    if (inboxState == null || filtersState.hasAnyFilterSelected) {
+                    if (inboxState == null || showFilters || filtersState.hasAnyFilterSelected) {
                         RoomListFiltersView(
                             state = filtersState,
                             modifier = Modifier

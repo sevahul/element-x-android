@@ -97,8 +97,8 @@ fun withColoredPeriod(
     if (text.endsWith(".")) {
         addStyle(
             style = SpanStyle(
-                // Light.colorGreen700
-                color = Color(0xff0bc491),
+                // Telemat: the period in the text colour, not Element's green.
+                color = Color.Unspecified,
             ),
             start = text.length - 1,
             end = text.length,
