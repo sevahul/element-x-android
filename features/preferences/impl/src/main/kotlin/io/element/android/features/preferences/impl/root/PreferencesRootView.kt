@@ -258,6 +258,13 @@ private fun AppSettingsSection(
             onSelectOption = { state.eventSink(PreferencesRootEvent.SetPhotoGroups(it)) },
         )
         ListItem(
+            content = { Text(stringResource(id = R.string.screen_settings_send_voice_transcript)) },
+            supportingContent = { Text(stringResource(id = R.string.screen_settings_send_voice_transcript_description)) },
+            leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.MicOn())),
+            trailingContent = ListItemContent.Switch(checked = state.sendVoiceTranscript),
+            onClick = { state.eventSink(PreferencesRootEvent.SetSendVoiceTranscript(!state.sendVoiceTranscript)) },
+        )
+        ListItem(
             content = { Text(stringResource(id = R.string.screen_settings_message_text_size_title)) },
             leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.TextFormatting())),
             trailingContent = ListItemContent.Text(state.messageTextSize.toString()),

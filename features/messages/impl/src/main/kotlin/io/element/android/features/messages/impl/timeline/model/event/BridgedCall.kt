@@ -20,11 +20,19 @@ data class BridgedCall(
     val isOutgoing: Boolean,
     val duration: String?,
 ) {
-    enum class Outcome { Ended, Missed, Declined }
+    /** [Ringing]: a WhatsApp call the bridge posted while it rang, which hasn't been logged as ended. */
+    enum class Outcome { Ended, Missed, Declined, Ringing }
 
     companion object {
         private val CALL_NOTICE = Regex("^(Video call|Call) (ended|missed|rejected|disconnected)(?: \\((.+)\\))?$")
         private val CALL_STARTED_NOTICE = Regex("^Started a (video )?call$")
+        private val WHATSAPP_RINGING = Regex("^Incoming (video )?call\\. Use the WhatsApp app to answer\\.$")
+
+        /** WhatsApp's "Incoming call. Use the WhatsApp app to answer.", which the bridge edits into how it ended. */
+        fun parseRinging(body: String): BridgedCall? {
+            val match = WHATSAPP_RINGING.matchEntire(body.trim()) ?: return null
+            return BridgedCall(isVideo = match.groupValues[1].isNotEmpty(), outcome = Outcome.Ringing, isOutgoing = false, duration = null)
+        }
         private val DURATION_PART = Regex("(\\d+) (hour|minute|second)")
 
         fun parse(body: String, isOutgoing: Boolean): BridgedCall? {

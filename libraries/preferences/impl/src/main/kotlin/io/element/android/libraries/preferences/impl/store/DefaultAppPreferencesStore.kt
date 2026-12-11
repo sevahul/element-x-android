@@ -36,6 +36,7 @@ private val customElementCallBaseUrlKey = stringPreferencesKey("elementCallBaseU
 private val themeKey = stringPreferencesKey("theme")
 private val messageTextSizeKey = intPreferencesKey("messageTextSize")
 private val photoGroupDisplayKey = stringPreferencesKey("photoGroupDisplay")
+private val sendVoiceTranscriptKey = booleanPreferencesKey("sendVoiceTranscript")
 private val hideInviteAvatarsKey = booleanPreferencesKey("hideInviteAvatars")
 private val otherAccountsExpandedKey = booleanPreferencesKey("otherAccountsExpanded")
 private val timelineMediaPreviewValueKey = stringPreferencesKey("timelineMediaPreviewValue")
@@ -125,6 +126,16 @@ class DefaultAppPreferencesStore(
         return store.data.map { prefs ->
             PhotoGroupDisplay.entries.firstOrNull { it.name == prefs[photoGroupDisplayKey] } ?: PhotoGroupDisplay.Auto
         }
+    }
+
+    override suspend fun setSendVoiceTranscript(enabled: Boolean) {
+        store.edit { prefs ->
+            prefs[sendVoiceTranscriptKey] = enabled
+        }
+    }
+
+    override fun getSendVoiceTranscriptFlow(): Flow<Boolean> {
+        return store.data.map { prefs -> prefs[sendVoiceTranscriptKey] ?: false }
     }
 
     override suspend fun setOtherAccountsExpanded(expanded: Boolean) {

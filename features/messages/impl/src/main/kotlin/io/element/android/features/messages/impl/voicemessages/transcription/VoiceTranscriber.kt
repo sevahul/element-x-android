@@ -99,6 +99,22 @@ class VoiceTranscriber(
 
     private val autoRequested = java.util.Collections.synchronizedSet(HashSet<EventId>())
 
+    /** The text of a voice message about to be sent, for sending it along. */
+    suspend fun transcribeFile(file: File, mimeType: String): Result<String> = runCatching {
+        val session = sessionStore.getSession(sessionId.value) ?: error("No session")
+        withContext(dispatchers.io) {
+            val request = Request.Builder()
+                .url(session.homeserverUrl.trimEnd('/') + TRANSCRIBE_PATH)
+                .header("Authorization", "Bearer ${session.accessToken}")
+                .post(file.asRequestBody(mimeType.toMediaTypeOrNull()))
+                .build()
+            httpClient.newCall(request).execute().use { response ->
+                check(response.isSuccessful) { "HTTP ${response.code}: ${response.body.string().take(200)}" }
+                JSONObject(response.body.string()).getString("text").trim()
+            }
+        }
+    }
+
     suspend fun transcribe(eventId: EventId, mediaSource: MediaSource, mimeType: String, filename: String, quiet: Boolean = false) {
         if (transcriptions.value[eventId] is Transcription.Loading || transcriptions.value[eventId] is Transcription.Done) return
         Timber.i("Transcribing $eventId")

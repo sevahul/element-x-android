@@ -161,5 +161,10 @@ interface AppPreferencesStore {
 
     fun getPhotoGroupDisplayFlow(): Flow<PhotoGroupDisplay>
 
+    /** Whether a voice message is followed by its text, as "Auto-transcription: …". Off by default. */
+    suspend fun setSendVoiceTranscript(enabled: Boolean)
+
+    fun getSendVoiceTranscriptFlow(): Flow<Boolean>
+
     suspend fun reset()
 }

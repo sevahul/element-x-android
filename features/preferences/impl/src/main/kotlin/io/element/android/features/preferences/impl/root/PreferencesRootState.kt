@@ -26,6 +26,7 @@ data class PreferencesRootState(
     val theme: ThemeOption,
     val messageTextSize: Int,
     val photoGroups: PhotoGroupOption = PhotoGroupOption.Auto,
+    val sendVoiceTranscript: Boolean = false,
     val preferencesAccountState: PreferencesAccountState,
     val availableThemeOptions: ImmutableList<ThemeOption>,
     val userStatusState: UserStatusState?,

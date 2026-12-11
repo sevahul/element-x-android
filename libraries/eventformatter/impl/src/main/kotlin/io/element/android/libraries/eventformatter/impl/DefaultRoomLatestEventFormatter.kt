@@ -141,7 +141,7 @@ class DefaultRoomLatestEventFormatter(
                 return "* ${senderDisambiguatedDisplayName.bidiIsolate()} ${messageType.body}"
             }
             is TextMessageType -> {
-                messageType.toPlainText(permalinkParser)
+                callPreview(messageType.body) ?: messageType.toPlainText(permalinkParser)
             }
             is VideoMessageType -> {
                 if (messageType.circle) {
@@ -180,7 +180,7 @@ class DefaultRoomLatestEventFormatter(
                 messageType.body.prefixWith(sp.getString(CommonStrings.common_gallery))
             }
             is NoticeMessageType -> {
-                bridgeFailurePreview(messageType.body) ?: messageType.body
+                callPreview(messageType.body) ?: bridgeFailurePreview(messageType.body) ?: messageType.body
             }
         }
         return message.prefixIfNeeded(senderDisambiguatedDisplayName, isDmRoom, isOutgoing)
@@ -210,7 +210,45 @@ class DefaultRoomLatestEventFormatter(
         return listOf(type, state, caption).filter { it.isNotEmpty() }.joinToString(" · ")
     }
 
+    /**
+     * A bridged call as the chat list shows calls: "Call ended (2 minutes and 5 seconds)" -> "Call · 2:05",
+     * "Video call missed" -> "Missed video call", WhatsApp's "Incoming call. Use the WhatsApp app to answer." ->
+     * "Incoming call".
+     */
+    private fun callPreview(body: String): String? {
+        val text = body.trim()
+        RINGING.matchEntire(text)?.let { return if (it.groupValues[1].isNotEmpty()) "Incoming video call" else "Incoming call" }
+        val match = CALL_NOTICE.matchEntire(text) ?: return null
+        val (kind, outcome, duration) = match.destructured
+        val video = kind == "Video call"
+        return when (outcome) {
+            "missed" -> if (video) "Missed video call" else "Missed call"
+            "rejected" -> if (video) "Declined video call" else "Declined call"
+            else -> listOf(if (video) "Video call" else "Call", formatCallDuration(duration)).filter { it.isNotEmpty() }.joinToString(" · ")
+        }
+    }
+
+    /** "1 hour, 2 minutes and 5 seconds" -> "1:02:05", "48 seconds" -> "0:48". */
+    private fun formatCallDuration(text: String): String {
+        if (text.isEmpty()) return ""
+        var seconds = 0L
+        DURATION_PART.findAll(text).forEach { part ->
+            val value = part.groupValues[1].toLong()
+            seconds += when (part.groupValues[2]) {
+                "hour" -> value * 3600
+                "minute" -> value * 60
+                else -> value
+            }
+        }
+        val hours = seconds / 3600
+        val minutes = seconds % 3600 / 60
+        return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, seconds % 60) else "%d:%02d".format(minutes, seconds % 60)
+    }
+
     private companion object {
+        val CALL_NOTICE = Regex("^(Video call|Call) (ended|missed|rejected|disconnected)(?: \\((.+)\\))?$")
+        val RINGING = Regex("^Incoming (video )?call\\. Use the WhatsApp app to answer\\.$")
+        val DURATION_PART = Regex("(\\d+) (hour|minute|second)")
         val BRIDGE_FAILURE = Regex("^Failed to (?:bridge|download|reupload) ([a-z ]+?)(?:,| after|:| from|\\.|$)")
         val BRIDGE_PENDING = Regex("^Old ([a-z ]+?)\\. Media will be requested")
     }

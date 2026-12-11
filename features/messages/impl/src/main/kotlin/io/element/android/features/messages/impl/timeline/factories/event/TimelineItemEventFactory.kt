@@ -10,6 +10,7 @@ package io.element.android.features.messages.impl.timeline.factories.event
 
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemNoticeContent
 import io.element.android.features.messages.impl.timeline.model.event.BridgedCall
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemTextContent
 import io.element.android.features.messages.impl.timeline.model.event.BridgedMediaFailure
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
@@ -110,6 +111,16 @@ class TimelineItemEventFactory(
                 call = BridgedCall.parse(content.body, isOutgoing = isMine),
                 notBridged = BridgedMediaFailure.parse(content.body),
             )
+            // The bridge sends a ringing WhatsApp call as a text: shown as a call too.
+            is TimelineItemTextContent -> BridgedCall.parseRinging(content.body)?.let { call ->
+                TimelineItemNoticeContent(
+                    body = content.body,
+                    htmlDocument = content.htmlDocument,
+                    formattedBody = content.formattedBody,
+                    isEdited = content.isEdited,
+                    call = call,
+                )
+            } ?: content
             else -> content
         }
         return TimelineItem.Event(

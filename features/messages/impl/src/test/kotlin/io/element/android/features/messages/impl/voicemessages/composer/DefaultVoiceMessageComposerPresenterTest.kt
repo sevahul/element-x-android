@@ -62,6 +62,13 @@ import org.junit.Test
 import java.io.File
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import io.element.android.libraries.preferences.test.InMemoryAppPreferencesStore
+import io.element.android.features.messages.impl.voicemessages.transcription.VoiceTranscriber
+import io.element.android.libraries.matrix.test.A_SESSION_ID
+import io.element.android.libraries.sessionstorage.test.InMemorySessionStore
+import io.element.android.libraries.matrix.test.media.FakeMatrixMediaLoader
+import io.element.android.tests.testutils.testCoroutineDispatchers
+import okhttp3.OkHttpClient
 import kotlin.time.Duration.Companion.seconds
 
 class DefaultVoiceMessageComposerPresenterTest {
@@ -832,6 +839,15 @@ class DefaultVoiceMessageComposerPresenterTest {
             player = VoiceMessageComposerPlayer(mediaPlayer, this),
             messageComposerContext = messageComposerContext,
             permissionsPresenterFactory = FakePermissionsPresenterFactory(permissionsPresenter),
+            room = FakeJoinedRoom(),
+            appPreferencesStore = InMemoryAppPreferencesStore(),
+            voiceTranscriber = VoiceTranscriber(
+                sessionId = A_SESSION_ID,
+                sessionStore = InMemorySessionStore(),
+                mediaLoader = FakeMatrixMediaLoader(),
+                dispatchers = testCoroutineDispatchers(),
+                okHttpClient = OkHttpClient(),
+            ),
         )
     }
 

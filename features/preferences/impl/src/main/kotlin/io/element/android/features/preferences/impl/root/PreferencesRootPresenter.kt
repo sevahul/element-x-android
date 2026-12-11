@@ -79,6 +79,7 @@ class PreferencesRootPresenter(
         val matrixUser = matrixClient.userProfile.collectAsState()
         val whatsAppMediaRecoveryState by whatsAppMediaRecovery.stateFlow.collectAsState()
         val photoGroups by remember { appPreferencesStore.getPhotoGroupDisplayFlow() }.collectAsState(PhotoGroupDisplay.Auto)
+        val sendVoiceTranscript by remember { appPreferencesStore.getSendVoiceTranscriptFlow() }.collectAsState(false)
         LaunchedEffect(Unit) {
             // Force a refresh of the profile
             matrixClient.getUserProfile()
@@ -153,6 +154,9 @@ class PreferencesRootPresenter(
                 is PreferencesRootEvent.SetPhotoGroups -> sessionCoroutineScope.launch {
                     appPreferencesStore.setPhotoGroupDisplay(event.option.display)
                 }
+                is PreferencesRootEvent.SetSendVoiceTranscript -> sessionCoroutineScope.launch {
+                    appPreferencesStore.setSendVoiceTranscript(event.enabled)
+                }
                 is PreferencesRootEvent.OnVersionInfoClick -> {
                     showDeveloperSettingsProvider.unlockDeveloperSettings(coroutineScope)
                 }
@@ -177,6 +181,7 @@ class PreferencesRootPresenter(
             theme = themeOption,
             messageTextSize = messageTextSize,
             photoGroups = PhotoGroupOption.of(photoGroups),
+            sendVoiceTranscript = sendVoiceTranscript,
             availableThemeOptions = availableThemeOptions,
             version = remember { versionFormatter.get() },
             isMultiAccountEnabled = isMultiAccountEnabled,

@@ -58,19 +58,26 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import io.element.android.libraries.matrix.api.room.JoinedRoom
+import io.element.android.libraries.preferences.api.store.AppPreferencesStore
+import io.element.android.features.messages.impl.voicemessages.transcription.VoiceTranscriber
+import io.element.android.libraries.matrix.api.room.CreateTimelineParams
 import timber.log.Timber
 
 @AssistedInject
 class DefaultVoiceMessageComposerPresenter(
     @SessionCoroutineScope private val sessionCoroutineScope: CoroutineScope,
-    @Assisted timelineMode: Timeline.Mode,
+    @Assisted private val timelineMode: Timeline.Mode,
     private val voiceRecorder: VoiceRecorder,
     private val analyticsService: AnalyticsService,
     private val audioFocus: AudioFocus,
     mediaSenderFactory: MediaSenderFactory,
     private val player: VoiceMessageComposerPlayer,
     private val messageComposerContext: MessageComposerContext,
-    permissionsPresenterFactory: PermissionsPresenter.Factory
+    permissionsPresenterFactory: PermissionsPresenter.Factory,
+    private val room: JoinedRoom,
+    private val appPreferencesStore: AppPreferencesStore,
+    private val voiceTranscriber: VoiceTranscriber,
 ) : VoiceMessageComposerPresenter {
     @ContributesBinding(RoomScope::class)
     @AssistedFactory
@@ -317,6 +324,13 @@ class DefaultVoiceMessageComposerPresenter(
         waveform: List<Float>,
         inReplyToEventId: EventId? = null,
     ): Result<Unit> {
+        // The recording is deleted once sent: the text is made from a copy.
+        val withTranscript = appPreferencesStore.getSendVoiceTranscriptFlow().first()
+        val copy = if (withTranscript) {
+            runCatching { File(file.parentFile, "transcript-${file.name}").also { file.copyTo(it, overwrite = true) } }.getOrNull()
+        } else {
+            null
+        }
         val result = mediaSender.sendVoiceMessage(
             uri = file.toUri(),
             mimeType = mimeType,
@@ -330,8 +344,31 @@ class DefaultVoiceMessageComposerPresenter(
         }
 
         voiceRecorder.deleteRecording()
+        if (copy != null) sessionCoroutineScope.launch { sendTranscript(copy, mimeType) }
 
         return result
+    }
+
+    /**
+     * Sends the text of a voice message after it, when the user asked for it, marked so the other side knows it's
+     * machine-made. Nothing is sent when transcribing fails.
+     */
+    private suspend fun sendTranscript(copy: File, mimeType: String) {
+        try {
+            val text = voiceTranscriber.transcribeFile(copy, mimeType)
+                .onFailure { Timber.w(it, "Failed to transcribe the voice message to send its text") }
+                .getOrNull()
+                ?.takeIf { it.isNotBlank() }
+                ?: return
+            val body = "Auto-transcription: $text"
+            when (val mode = timelineMode) {
+                is Timeline.Mode.Thread -> room.createTimeline(CreateTimelineParams.Threaded(threadRootEventId = mode.threadRootId))
+                    .onSuccess { timeline -> timeline.use { it.sendMessage(body, null, emptyList(), asPlainText = true) } }
+                else -> room.liveTimeline.sendMessage(body, null, emptyList(), asPlainText = true)
+            }.onFailure { Timber.e(it, "Failed to send the voice message's text") }
+        } finally {
+            copy.delete()
+        }
     }
 
     private fun AnalyticsService.captureComposerEvent() =

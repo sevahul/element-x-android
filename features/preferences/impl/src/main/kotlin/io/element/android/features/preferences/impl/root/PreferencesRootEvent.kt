@@ -15,5 +15,6 @@ sealed interface PreferencesRootEvent {
     data object ToggleOtherAccountsExpanded : PreferencesRootEvent
     data class SetTheme(val theme: ThemeOption) : PreferencesRootEvent
     data class SetPhotoGroups(val option: PhotoGroupOption) : PreferencesRootEvent
+    data class SetSendVoiceTranscript(val enabled: Boolean) : PreferencesRootEvent
     data class RecoverWhatsAppMedia(val folder: Uri) : PreferencesRootEvent
 }

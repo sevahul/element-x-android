@@ -204,4 +204,12 @@ class InMemoryAppPreferencesStore(
     }
 
     override fun getPhotoGroupDisplayFlow(): Flow<PhotoGroupDisplay> = photoGroupDisplay
+
+    private val sendVoiceTranscript = MutableStateFlow(false)
+
+    override suspend fun setSendVoiceTranscript(enabled: Boolean) {
+        sendVoiceTranscript.value = enabled
+    }
+
+    override fun getSendVoiceTranscriptFlow(): Flow<Boolean> = sendVoiceTranscript
 }

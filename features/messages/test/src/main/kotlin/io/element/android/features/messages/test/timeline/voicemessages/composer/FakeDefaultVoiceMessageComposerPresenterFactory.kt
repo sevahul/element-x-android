@@ -19,6 +19,15 @@ import io.element.android.libraries.mediaupload.test.FakeMediaSender
 import io.element.android.libraries.permissions.test.FakePermissionsPresenterFactory
 import io.element.android.libraries.voicerecorder.test.FakeVoiceRecorder
 import io.element.android.services.analytics.test.FakeAnalyticsService
+import io.element.android.libraries.matrix.test.room.FakeJoinedRoom
+import io.element.android.libraries.preferences.test.InMemoryAppPreferencesStore
+import io.element.android.features.messages.impl.voicemessages.transcription.VoiceTranscriber
+import io.element.android.libraries.matrix.test.A_SESSION_ID
+import io.element.android.libraries.sessionstorage.test.InMemorySessionStore
+import io.element.android.libraries.matrix.test.media.FakeMatrixMediaLoader
+import io.element.android.libraries.core.coroutine.CoroutineDispatchers
+import kotlinx.coroutines.Dispatchers
+import okhttp3.OkHttpClient
 import kotlinx.coroutines.CoroutineScope
 
 class FakeDefaultVoiceMessageComposerPresenterFactory(
@@ -42,6 +51,15 @@ class FakeDefaultVoiceMessageComposerPresenterFactory(
             ),
             messageComposerContext = FakeMessageComposerContext(),
             permissionsPresenterFactory = FakePermissionsPresenterFactory(),
+            room = FakeJoinedRoom(),
+            appPreferencesStore = InMemoryAppPreferencesStore(),
+            voiceTranscriber = VoiceTranscriber(
+                sessionId = A_SESSION_ID,
+                sessionStore = InMemorySessionStore(),
+                mediaLoader = FakeMatrixMediaLoader(),
+                dispatchers = CoroutineDispatchers(io = Dispatchers.Unconfined, computation = Dispatchers.Unconfined, main = Dispatchers.Unconfined),
+                okHttpClient = OkHttpClient(),
+            ),
         )
     }
 }

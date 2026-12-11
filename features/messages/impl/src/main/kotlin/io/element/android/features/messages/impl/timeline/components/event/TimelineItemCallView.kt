@@ -33,8 +33,12 @@ internal fun TimelineItemCallView(
     call: BridgedCall,
     modifier: Modifier = Modifier,
 ) {
-    val isFailed = call.outcome != BridgedCall.Outcome.Ended
-    val accent = if (isFailed) ElementTheme.colors.iconCriticalPrimary else ElementTheme.colors.iconSuccessPrimary
+    val isFailed = call.outcome == BridgedCall.Outcome.Missed || call.outcome == BridgedCall.Outcome.Declined
+    val accent = when {
+        isFailed -> ElementTheme.colors.iconCriticalPrimary
+        call.outcome == BridgedCall.Outcome.Ringing -> ElementTheme.colors.iconAccentPrimary
+        else -> ElementTheme.colors.iconSuccessPrimary
+    }
     Row(
         modifier = modifier.padding(end = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -71,6 +75,13 @@ internal fun TimelineItemCallView(
                     style = ElementTheme.typography.fontBodySmMedium,
                     color = accent,
                 )
+                if (call.outcome == BridgedCall.Outcome.Ringing) {
+                    Text(
+                        text = "WhatsApp",
+                        style = ElementTheme.typography.fontBodySmRegular,
+                        color = ElementTheme.colors.textSecondary,
+                    )
+                }
                 if (call.duration != null) {
                     Text(
                         text = call.duration,
@@ -98,4 +109,5 @@ private fun BridgedCall.titleRes(): Int = when (outcome) {
         else -> R.string.screen_room_timeline_call_missed
     }
     BridgedCall.Outcome.Declined -> if (isVideo) R.string.screen_room_timeline_video_call_declined else R.string.screen_room_timeline_call_declined
+    BridgedCall.Outcome.Ringing -> if (isVideo) R.string.screen_room_timeline_video_call_incoming else R.string.screen_room_timeline_call_incoming
 }
