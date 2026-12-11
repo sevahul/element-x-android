@@ -346,7 +346,7 @@ private fun SearchTopAppBarContent(state: GlobalSearchState, inbox: Inbox) {
         placeholder = {
             Text(
                 text = if (inbox == Inbox.All) searchLabel else stringResource(R.string.screen_search_in_inbox, inbox.title()),
-                color = ElementTheme.colors.textPlaceholder,
+                color = ElementTheme.colors.textSecondary,
                 maxLines = 1,
             )
         },
