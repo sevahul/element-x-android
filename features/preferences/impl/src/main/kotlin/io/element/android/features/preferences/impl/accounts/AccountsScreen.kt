@@ -267,6 +267,25 @@ private fun InputStep(step: BridgeLoginStep, busy: Boolean, onSubmit: (Map<Strin
         step.inputFields.forEach { field ->
             val id = field.optString("id")
             val type = field.optString("type")
+            val options = field.selectOptions()
+            if (type == "select" && options.isNotEmpty()) {
+                // A choice, like which Instagram profile to connect: tapping one picks it, and goes on when it's the
+                // only question of the step.
+                Text(field.opt("name").asText(), fontWeight = FontWeight.SemiBold)
+                options.forEach { (value, label) ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        tonalElevation = if (values[id] == value) 6.dp else 1.dp,
+                        modifier = Modifier.fillMaxWidth().clickable(enabled = !busy) {
+                            values[id] = value
+                            if (step.inputFields.size == 1) onSubmit(values.toMap())
+                        },
+                    ) {
+                        Text(label, modifier = Modifier.padding(16.dp))
+                    }
+                }
+                return@forEach
+            }
             OutlinedTextField(
                 value = values[id].orEmpty(),
                 onValueChange = { values[id] = it },
@@ -288,6 +307,18 @@ private fun InputStep(step: BridgeLoginStep, busy: Boolean, onSubmit: (Map<Strin
         }
         Button(onClick = { onSubmit(values.toMap()) }, enabled = !busy) {
             if (busy) CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp) else Text("Continue")
+        }
+    }
+}
+
+/** The options of a select field, as (value, label): each an object with both, or a bare string. */
+private fun org.json.JSONObject.selectOptions(): List<Pair<String, String>> {
+    val array = optJSONArray("options") ?: return emptyList()
+    return (0 until array.length()).mapNotNull { i ->
+        when (val option = array.opt(i)) {
+            is String -> option to option
+            is org.json.JSONObject -> option.optString("value").let { value -> value to option.opt("label").asText().ifEmpty { value } }
+            else -> null
         }
     }
 }
