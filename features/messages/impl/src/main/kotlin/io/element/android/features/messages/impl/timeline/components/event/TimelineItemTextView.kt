@@ -25,6 +25,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.features.messages.impl.timeline.LocalTimelineEventRendererConfig
 import io.element.android.features.messages.impl.timeline.model.event.AN_EMOJI_ONLY_TEXT
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemNoticeContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemTextBasedContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemTextBasedContentPreviewParam
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemTextContent
@@ -62,13 +63,16 @@ fun TimelineItemTextView(
                 if (isInPreview) body == AN_EMOJI_ONLY_TEXT else body.containsOnlyEmojis()
             }
     }
+    // Notices, e.g. from a bridge, are smaller and grey, to tell them apart from what people wrote.
+    val isNotice = content is TimelineItemNoticeContent
     val textStyle = when {
         emojiOnly -> ElementTheme.typography.fontHeadingXlRegular
+        isNotice -> ElementTheme.typography.fontBodyMdRegular
         else -> ElementTheme.typography.fontBodyLgRegular
     }
 
     CompositionLocalProvider(
-        LocalContentColor provides ElementTheme.colors.textPrimary,
+        LocalContentColor provides if (isNotice) ElementTheme.colors.textSecondary else ElementTheme.colors.textPrimary,
         LocalTextStyle provides textStyle,
     ) {
         // When the new timeline event renderer is enabled and the message has a parsed tree, render it

@@ -100,6 +100,7 @@ import io.element.android.features.messages.impl.timeline.model.event.TimelineIt
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemTextBasedContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemTextContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemUnknownContent
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemNoticeContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVideoContent
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemVoiceContent
 import io.element.android.features.messages.impl.timeline.model.event.aTimelineItemImageContent
@@ -604,6 +605,9 @@ private fun TimelineItemEventRowContent(
             val border = themeColors.borderCriticalSubtle.takeIf { needsInvalidContentCustomisations }
             background to border
         }
+        // Notices, e.g. a bridge saying some media couldn't be bridged, are outlined instead of filled, so they don't
+        // read as messages someone wrote.
+        val isNotice = (event.content as? TimelineItemNoticeContent)?.call == null && event.content is TimelineItemNoticeContent
 
         MessageEventBubble(
             modifier = Modifier.layoutId(EventRowLayoutId.Message),
@@ -613,8 +617,8 @@ private fun TimelineItemEventRowContent(
             onLongClick = onLongClick,
             // Video messages are a circle without a bubble, like in Telegram.
             customBackgroundColor = dangerousContentBubbleColor
-                ?: Color.Transparent.takeIf { (event.content as? TimelineItemVideoContent)?.isRound == true },
-            borderColor = borderColor,
+                ?: Color.Transparent.takeIf { (event.content as? TimelineItemVideoContent)?.isRound == true || isNotice },
+            borderColor = borderColor ?: themeColors.borderInteractiveSecondary.takeIf { isNotice },
         ) {
             MessageEventBubbleContent(
                 event = event,
