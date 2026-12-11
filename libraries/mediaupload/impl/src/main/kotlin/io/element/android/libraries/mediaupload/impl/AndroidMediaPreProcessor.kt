@@ -91,7 +91,7 @@ class AndroidMediaPreProcessor(
                     val shouldBeCompressed = mediaOptimizationConfig.compressImages && imageMimeType !in notCompressibleImageTypes
                     processImage(uri, imageMimeType, shouldBeCompressed)
                 }
-                resolvedMimeType.isMimeTypeVideo() -> processVideo(uri, resolvedMimeType, mediaOptimizationConfig.videoCompressionPreset)
+                resolvedMimeType.isMimeTypeVideo() -> processVideo(uri, resolvedMimeType, mediaOptimizationConfig.videoCompressionPreset, mediaOptimizationConfig.isVideoAlreadyCompressed)
                 resolvedMimeType.isMimeTypeAudio() -> processAudio(uri, resolvedMimeType)
                 else -> processFile(uri, resolvedMimeType)
             }
@@ -256,9 +256,14 @@ class AndroidMediaPreProcessor(
         )
     }
 
-    private suspend fun processVideo(uri: Uri, mimeType: String?, videoCompressionPreset: VideoCompressionPreset): MediaUploadInfo {
+    private suspend fun processVideo(
+        uri: Uri,
+        mimeType: String?,
+        videoCompressionPreset: VideoCompressionPreset,
+        isAlreadyCompressed: Boolean = false,
+    ): MediaUploadInfo {
         Timber.d("Processing video ${uri.path.orEmpty().hash()}")
-        val resultFile = runCatchingExceptions {
+        val resultFile = if (isAlreadyCompressed) copyToTmpFile(uri) else runCatchingExceptions {
             videoCompressor.compress(uri, videoCompressionPreset)
                 .onEach {
                     if (it is VideoTranscodingEvent.Progress) {

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import kotlin.math.roundToInt
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
@@ -61,6 +60,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -271,13 +272,16 @@ private fun BoxScope.RecorderContent(
         }
     }
 
-    val previewSize = (LocalConfiguration.current.screenWidthDp.dp - 32.dp).coerceAtMost(360.dp)
-    Box(
+    // The circle, in the room left above the controls, so it never covers the recording bar or the lock.
+    val topInset = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() }
+    val controlsHeight = if (hold != null) 180.dp else 190.dp
+    BoxWithConstraints(
         modifier = Modifier
-            .align(Alignment.Center)
-            .padding(bottom = if (hold != null) 96.dp else 160.dp),
+            .fillMaxSize()
+            .padding(top = topInset + 16.dp, bottom = bottomInset + controlsHeight),
         contentAlignment = Alignment.Center,
     ) {
+        val previewSize = minOf(maxWidth - 32.dp, maxHeight - 16.dp, 360.dp).coerceAtLeast(120.dp)
         AndroidView(
             factory = { previewView },
             modifier = Modifier

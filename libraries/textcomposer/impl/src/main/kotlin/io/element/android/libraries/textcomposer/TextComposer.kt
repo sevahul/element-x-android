@@ -44,6 +44,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -652,10 +654,24 @@ private fun StandardLayout(
                     }
                 }
             }
+            // The voice message bar takes the height of the empty text field it replaces, so the composer doesn't
+            // change height when recording starts or stops.
+            val density = LocalDensity.current
+            var idleHeightPx by remember { mutableIntStateOf(0) }
             Box(
                 modifier = Modifier
                     .padding(bottom = 8.dp, top = 8.dp)
                     .weight(1f)
+                    .then(
+                        if (voiceMessageState is VoiceMessageState.Idle) {
+                            Modifier.onSizeChanged { idleHeightPx = it.height }
+                        } else if (idleHeightPx > 0) {
+                            Modifier.height(with(density) { idleHeightPx.toDp() })
+                        } else {
+                            Modifier
+                        }
+                    ),
+                contentAlignment = Alignment.Center,
             ) {
                 val movableVoiceRecording = remember { movableContentOf { voiceRecording() } }
                 if (voiceMessageState is VoiceMessageState.Idle) {

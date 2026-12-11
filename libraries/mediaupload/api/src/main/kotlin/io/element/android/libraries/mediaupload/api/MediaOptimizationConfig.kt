@@ -14,6 +14,8 @@ import io.element.android.libraries.preferences.api.store.VideoCompressionPreset
 data class MediaOptimizationConfig(
     val compressImages: Boolean,
     val videoCompressionPreset: VideoCompressionPreset,
+    // The video is already encoded for sending, e.g. a video message cropped to a square: don't transcode it again.
+    val isVideoAlreadyCompressed: Boolean = false,
 )
 
 fun VideoCompressionPreset.compressorHelper(): VideoCompressorHelper = when (this) {

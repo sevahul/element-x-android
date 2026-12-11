@@ -792,10 +792,11 @@ class MessageComposerPresenter(
     private suspend fun sendVideoMessage(file: File, inReplyToEventId: EventId?) = runCatchingExceptions {
         val square = roundVideoProcessor.cropToSquare(file)
         file.delete()
+        // Cropping already encoded it small: transcoding it again would only delay sending.
         val uploadInfo = mediaSender.preProcessMedia(
             uri = Uri.fromFile(square),
             mimeType = MimeTypes.Mp4,
-            mediaOptimizationConfig = mediaOptimizationConfigProvider.get(),
+            mediaOptimizationConfig = mediaOptimizationConfigProvider.get().copy(isVideoAlreadyCompressed = true),
         ).getOrThrow()
         val circle = (uploadInfo as? MediaUploadInfo.Video)?.let { it.copy(videoInfo = it.videoInfo.copy(circle = true)) } ?: uploadInfo
         mediaSender.sendPreProcessedMedia(circle, caption = null, formattedCaption = null, inReplyToEventId = inReplyToEventId).getOrThrow()
