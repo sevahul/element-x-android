@@ -8,6 +8,13 @@
 
 package io.element.android.libraries.push.impl.notifications
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import java.util.concurrent.TimeUnit
+import java.net.URLEncoder
+import org.json.JSONObject
+import okhttp3.Request
+import okhttp3.OkHttpClient
 import android.content.Context
 import android.graphics.ImageDecoder
 import android.net.Uri
@@ -97,7 +104,10 @@ class DefaultNotifiableEventResolver(
     private val fallbackNotificationFactory: FallbackNotificationFactory,
     private val featureFlagService: FeatureFlagService,
     private val sessionStore: SessionStore,
+    okHttpClient: OkHttpClient,
 ) : NotifiableEventResolver {
+    private val httpClient = okHttpClient.newBuilder().callTimeout(10, TimeUnit.SECONDS).build()
+
     override suspend fun resolveEvents(
         sessionId: SessionId,
         notificationEventRequests: List<PushRequest>
@@ -313,8 +323,37 @@ class DefaultNotifiableEventResolver(
                 ResolvedPushEvent.Event(notifiableEventMessage)
             }
             is NotificationContent.MessageLike.ReactionContent -> {
-                Timber.tag(loggerTag.value).d("Ignoring notification for reaction")
-                throw NotificationResolverException.EventFilteredOut
+                // Only reactions to the user's own messages notify (homeserver push rule): "👍 to: <the message>".
+                val reaction = fetchReaction(userId, roomId, eventId, EventId(content.relatedEventId))
+                if (reaction == null || reaction.reactedToSender != userId.value) {
+                    Timber.tag(loggerTag.value).d("Ignoring notification for reaction")
+                    throw NotificationResolverException.EventFilteredOut
+                }
+                val senderId = UserId(reaction.sender)
+                val notifiableMessageEvent = buildNotifiableMessageEvent(
+                    sessionId = userId,
+                    senderId = senderId,
+                    roomId = roomId,
+                    eventId = eventId,
+                    threadId = null,
+                    noisy = isNoisy,
+                    timestamp = this.timestamp,
+                    senderDisambiguatedDisplayName = getDisambiguatedDisplayName(senderId),
+                    body = if (reaction.reactedToBody.isNullOrBlank()) {
+                        stringProvider.getString(R.string.notification_reaction, reaction.key)
+                    } else {
+                        stringProvider.getString(R.string.notification_reaction_to, reaction.key, reaction.reactedToBody.take(100))
+                    },
+                    imageUriString = null,
+                    imageMimeType = null,
+                    roomName = roomDisplayName,
+                    roomIsDm = isDm,
+                    canSendMessage = canSendMessage,
+                    roomAvatarPath = roomAvatarUrl,
+                    senderAvatarPath = senderAvatarUrl,
+                    hasMentionOrReply = false,
+                )
+                ResolvedPushEvent.Event(notifiableMessageEvent)
             }
             NotificationContent.MessageLike.RoomEncrypted -> {
                 Timber.tag(loggerTag.value).w("Notification with encrypted content -> fallback")
@@ -417,6 +456,36 @@ class DefaultNotifiableEventResolver(
             }
         }
     }
+
+    private data class Reaction(val sender: String, val key: String, val reactedToSender: String?, val reactedToBody: String?)
+
+    /**
+     * The reaction and the message it's to, from the homeserver: the SDK's notification has neither the emoji nor
+     * who sent the message. Bridged chats, where reactions come from, aren't encrypted.
+     */
+    private suspend fun fetchReaction(sessionId: SessionId, roomId: RoomId, eventId: EventId, reactedTo: EventId): Reaction? =
+        withContext(Dispatchers.IO) {
+            runCatchingExceptions {
+                val session = sessionStore.getSession(sessionId.value) ?: return@runCatchingExceptions null
+                fun get(id: EventId): JSONObject? {
+                    val url = session.homeserverUrl.trimEnd('/') + "/_matrix/client/v3/rooms/" +
+                        URLEncoder.encode(roomId.value, "UTF-8") + "/event/" + URLEncoder.encode(id.value, "UTF-8")
+                    val request = Request.Builder().url(url).header("Authorization", "Bearer ${session.accessToken}").build()
+                    return httpClient.newCall(request).execute().use { response ->
+                        if (response.isSuccessful) JSONObject(response.body.string()) else null
+                    }
+                }
+                val reaction = get(eventId) ?: return@runCatchingExceptions null
+                val key = reaction.optJSONObject("content")?.optJSONObject("m.relates_to")?.optString("key").orEmpty()
+                val message = get(reactedTo)
+                Reaction(
+                    sender = reaction.getString("sender"),
+                    key = key,
+                    reactedToSender = message?.optString("sender"),
+                    reactedToBody = message?.optJSONObject("content")?.optString("body"),
+                )
+            }.getOrNull()
+        }
 
     private fun descriptionFromMessageContent(
         content: NotificationContent.MessageLike.RoomMessage,

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A reaction to the user's message, e.g. "👍 to your message" -->
+    <string name="notification_reaction">Reacted %1$s to your message</string>
+    <!-- A reaction to the user's message, with the message, e.g. "Reacted 👍 to: See you there" -->
+    <string name="notification_reaction_to">Reacted %1$s to: %2$s</string>
+</resources>
