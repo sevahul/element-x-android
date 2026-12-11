@@ -40,6 +40,9 @@ private val BRIDGE_SPACE_TOPIC = Regex("^Your (.+?) bridged chats(?: - (.+))?")
 // The users each mautrix bridge puppets, e.g. @telegram_123:server, and its bot, e.g. @telegrambot:server, by the
 // network name the bridge gives its space.
 private val BRIDGE_USER = Regex("^@(telegram|whatsapp|signal|instagram|messenger)(?:_.+|bot):")
+// The bridges' bots, e.g. @whatsappbot:server.
+private val BRIDGE_BOT = Regex("^@(telegram|whatsapp|signal|instagram|messenger)bot:")
+
 private val NETWORK_BY_BRIDGE = mapOf(
     "telegram" to "Telegram",
     "whatsapp" to "WhatsApp",
@@ -121,10 +124,12 @@ class InboxDataSource(
         .distinctUntilChanged()
 
     val inboxesFlow: Flow<Inboxes> = combine(spaceRoomsFlow, allRoomList.summaries) { spaceRooms, rooms ->
-        val bridgedRoomIds = spaceRooms.bridged.withRoomsOfBridgeUsers(rooms)
+        // The chats with the bridges' bots have a tab of their own, like the Bots space on the web, and leave the others.
+        val botRoomIds = rooms.filter { it.isBridgeBotChat() }.map { it.roomId }.toSet()
+        val bridgedRoomIds = spaceRooms.bridged.withRoomsOfBridgeUsers(rooms).mapValues { (_, ids) -> ids - botRoomIds }
         if (bridgedRoomIds.isEmpty() && spaceRooms.own.isEmpty()) return@combine Inboxes.NONE
         val allBridgedRoomIds = bridgedRoomIds.values.flatten().toSet()
-        val inAnySpace = allBridgedRoomIds + spaceRooms.own.flatMap { it.roomIds }
+        val inAnySpace = allBridgedRoomIds + spaceRooms.own.flatMap { it.roomIds } + botRoomIds
         // Like in Telegram, a bridged chat without any message, e.g. a Messenger message request with no history,
         // isn't listed until a message comes: it would show the bridge adding the user, from when it was bridged.
         val chatRooms = rooms.filterNot { it.info.isSpace || (it.roomId in allBridgedRoomIds && it.hasNoMessages()) }
@@ -140,6 +145,7 @@ class InboxDataSource(
                 spaceRooms.own.forEach { space ->
                     add(InboxSummary(Inbox.Space(space.roomId.value), chatRooms.countUnread { it in space.roomIds }, label = space.name))
                 }
+                if (botRoomIds.isNotEmpty()) add(InboxSummary(Inbox.Bots, chatRooms.countUnread { it in botRoomIds }))
             },
             filters = buildMap {
                 // Sorted, so the filter only changes when the rooms in the inbox change.
@@ -152,6 +158,7 @@ class InboxDataSource(
                 spaceRooms.own.forEach { space ->
                     put(Inbox.Space(space.roomId.value), RoomListFilter.Identifiers(space.roomIds.filter { it in chatRoomIds }.sortedBy { it.value }))
                 }
+                put(Inbox.Bots, RoomListFilter.Identifiers(botRoomIds.filter { it in chatRoomIds }.sortedBy { it.value }))
             },
             roomInboxes = RoomInboxes(
                 bridged = networks
@@ -216,6 +223,10 @@ class InboxDataSource(
             !room.info.isLowPriority &&
             (room.info.numUnreadNotifications > 0 || room.info.isMarkedUnread)
     }
+
+    /** A chat where the only other member is a bridge's bot; the bridged chats have the people of the chat too. */
+    private fun RoomSummary.isBridgeBotChat(): Boolean =
+        info.joinedMembersCount <= 2 && info.heroes.size == 1 && BRIDGE_BOT.containsMatchIn(info.heroes.single().userId.value)
 
     private fun RoomSummary.hasNoMessages(): Boolean = when (val latest = latestEvent) {
         LatestEventValue.None -> true

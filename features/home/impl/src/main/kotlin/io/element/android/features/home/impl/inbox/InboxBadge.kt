@@ -124,6 +124,7 @@ private data class BadgeStyle(
 @Composable
 private fun Inbox.badgeStyle(): BadgeStyle = when (this) {
     Inbox.All, Inbox.Matrix -> BadgeStyle(background = SolidColor(Color(0xFF1A1A1A)), letter = "[m]")
+    Inbox.Bots -> BadgeStyle(background = SolidColor(Color(0xFF6B7280)), letter = "B")
     is Inbox.Space -> BadgeStyle(background = SolidColor(Color(0xFF6B7280)), letter = "•")
     // The name may have the account after it, e.g. "Instagram · seva", with several accounts on the network.
     is Inbox.Network -> when (name.lowercase().substringBefore(" · ")) {

@@ -91,7 +91,7 @@ private fun InboxTab(
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             // The messengers as their icons, which all fit, with the account for one of several on a network.
-            if (summary.inbox == Inbox.All || summary.inbox is Inbox.Space) {
+            if (summary.inbox == Inbox.All || summary.inbox == Inbox.Bots || summary.inbox is Inbox.Space) {
                 Text(
                     text = summary.label ?: summary.inbox.title(),
                     style = ElementTheme.typography.fontBodyMdMedium,
@@ -138,6 +138,7 @@ private fun InboxTab(
 internal fun Inbox.title(): String = when (this) {
     Inbox.All -> stringResource(R.string.screen_roomlist_inbox_all)
     Inbox.Matrix -> stringResource(R.string.screen_roomlist_inbox_matrix)
+    Inbox.Bots -> stringResource(R.string.screen_roomlist_inbox_bots)
     // The bridge calls Messenger "Facebook Messenger": too long for a tab.
     is Inbox.Network -> name.removePrefix("Facebook ")
     is Inbox.Space -> roomId
