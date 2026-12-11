@@ -175,6 +175,14 @@ class DefaultNotifiableEventResolver(
         if (!canReceiveNotificationsFromOtherSignedInAccounts && content.senderIdOrNull() in otherSessionUserIds) {
             throw NotificationResolverException.EventFilteredOut
         }
+        // Archived chats stay quiet, like WhatsApp's: the bridges archive a chat by tagging it low priority. Calls and
+        // invites still ring.
+        val canRingWhenArchived = content is NotificationContent.MessageLike.CallInvite ||
+            content is NotificationContent.MessageLike.RtcNotification ||
+            content is NotificationContent.Invite
+        if (!canRingWhenArchived && client.getRoomInfo(roomId).getOrNull()?.isLowPriority == true) {
+            throw NotificationResolverException.EventFilteredOut
+        }
         when (val content = this.content) {
             is NotificationContent.MessageLike.RoomMessage -> {
                 val showMediaPreview = client.mediaPreviewService.getMediaPreviewValue().isPreviewEnabled(roomJoinRule)
