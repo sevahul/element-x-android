@@ -4,4 +4,9 @@
     <string name="screen_share_contact_hint">Scan this code with a phone camera to open a chat with you.</string>
     <string name="screen_share_contact_share_link">Share link</string>
     <string name="settings_build">Build %1$s · installed %2$s</string>
+    <string name="screen_settings_recover_whatsapp_media">Recover WhatsApp media</string>
+    <string name="screen_settings_recover_whatsapp_media_idle">Bring over photos, videos and voice messages the bridge couldn\'t, from the copies in the phone\'s WhatsApp folder</string>
+    <string name="screen_settings_recover_whatsapp_media_running">%1$d files looked at · %2$d of %3$d recovered</string>
+    <string name="screen_settings_recover_whatsapp_media_done">%1$d of %2$d recovered, from %3$d files. Tap to look in another folder</string>
+    <string name="screen_settings_recover_whatsapp_media_failed">Didn\'t work: %1$s</string>
 </resources>

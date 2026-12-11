@@ -8,8 +8,11 @@
 
 package io.element.android.features.preferences.impl.root
 
+import android.net.Uri
+
 sealed interface PreferencesRootEvent {
     data object OnVersionInfoClick : PreferencesRootEvent
     data object ToggleOtherAccountsExpanded : PreferencesRootEvent
     data class SetTheme(val theme: ThemeOption) : PreferencesRootEvent
+    data class RecoverWhatsAppMedia(val folder: Uri) : PreferencesRootEvent
 }

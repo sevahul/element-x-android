@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
 import io.element.android.features.preferences.impl.R
+import io.element.android.features.preferences.impl.whatsappmedia.WhatsAppMediaRecoveryItem
 import io.element.android.features.preferences.impl.account.PreferencesAccountView
 import io.element.android.features.preferences.impl.user.ShareContactBottomSheet
 import io.element.android.features.preferences.impl.user.UserPreferences
@@ -257,6 +258,10 @@ private fun AppSettingsSection(
             content = { Text(stringResource(id = CommonStrings.common_media_upload_quality)) },
             leadingContent = ListItemContent.Icon(IconSource.Vector(CompoundIcons.Image())),
             onClick = onOpenMediaSettings,
+        )
+        WhatsAppMediaRecoveryItem(
+            state = state.whatsAppMediaRecovery,
+            onFolderPick = { state.eventSink(PreferencesRootEvent.RecoverWhatsAppMedia(it)) },
         )
         ListItem(
             content = { Text(stringResource(id = CommonStrings.common_screen_lock)) },

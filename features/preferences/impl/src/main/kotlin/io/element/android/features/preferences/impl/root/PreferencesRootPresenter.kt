@@ -22,6 +22,7 @@ import io.element.android.compound.theme.mapToTheme
 import io.element.android.features.location.api.LocationService
 import io.element.android.features.preferences.impl.account.PreferencesAccountState
 import io.element.android.features.preferences.impl.userstatus.UserStatusState
+import io.element.android.features.preferences.impl.whatsappmedia.WhatsAppMediaRecovery
 import io.element.android.features.preferences.impl.utils.ShowDeveloperSettingsProvider
 import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.designsystem.utils.snackbar.SnackbarDispatcher
@@ -67,6 +68,7 @@ class PreferencesRootPresenter(
     private val appPreferencesStore: AppPreferencesStore,
     private val userStatusPresenter: Presenter<UserStatusState>,
     private val preferencesAccountPresenter: Presenter<PreferencesAccountState>,
+    private val whatsAppMediaRecovery: WhatsAppMediaRecovery,
     @SessionCoroutineScope
     private val sessionCoroutineScope: CoroutineScope,
 ) : Presenter<PreferencesRootState> {
@@ -74,6 +76,7 @@ class PreferencesRootPresenter(
     override fun present(): PreferencesRootState {
         val coroutineScope = rememberCoroutineScope()
         val matrixUser = matrixClient.userProfile.collectAsState()
+        val whatsAppMediaRecoveryState by whatsAppMediaRecovery.stateFlow.collectAsState()
         LaunchedEffect(Unit) {
             // Force a refresh of the profile
             matrixClient.getUserProfile()
@@ -144,6 +147,7 @@ class PreferencesRootPresenter(
 
         fun handleEvent(event: PreferencesRootEvent) {
             when (event) {
+                is PreferencesRootEvent.RecoverWhatsAppMedia -> whatsAppMediaRecovery.start(event.folder)
                 is PreferencesRootEvent.OnVersionInfoClick -> {
                     showDeveloperSettingsProvider.unlockDeveloperSettings(coroutineScope)
                 }
@@ -177,6 +181,7 @@ class PreferencesRootPresenter(
             showLabsItem = showLabsItem,
             showLocationSettings = isLocationServiceAvailable,
             snackbarMessage = snackbarMessage,
+            whatsAppMediaRecovery = whatsAppMediaRecoveryState,
             eventSink = ::handleEvent,
         )
     }
