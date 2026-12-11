@@ -79,6 +79,7 @@ import io.element.android.libraries.ui.common.layout.ContentAvoidingLayout
 import io.element.android.libraries.ui.common.layout.ContentAvoidingLayoutData
 import io.element.android.libraries.voiceplayer.api.VoiceMessageState
 import io.element.android.wysiwyg.compose.EditorStyledText
+import io.element.android.features.messages.impl.timeline.model.event.TimelineItemTextContent
 import io.element.android.wysiwyg.link.Link
 
 @Composable
@@ -160,6 +161,9 @@ fun TimelineItemEventContentView(
                 is TimelineItemNoticeContent if content.notBridged != null -> TimelineItemNotBridgedView(
                     failure = content.notBridged,
                     onContentLayoutChange = calculatedOnContentLayoutChange,
+                )
+                is TimelineItemTextContent if autoTranscriptText(content.body) != null -> TimelineItemAutoTranscriptView(
+                    text = autoTranscriptText(content.body).orEmpty(),
                 )
                 is TimelineItemTextBasedContent -> TimelineItemTextView(
                     content = content,
