@@ -37,6 +37,8 @@ data class MessagesState(
     val roomId: RoomId,
     val roomName: String?,
     val roomAvatar: AvatarData,
+    // The group's description, or what a bridge says about a private chat (e.g. the phone number), under the name.
+    val roomSubtitle: String? = null,
     val heroes: ImmutableList<AvatarData>,
     val userEventPermissions: UserEventPermissions,
     val composerState: MessageComposerState,

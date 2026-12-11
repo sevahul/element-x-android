@@ -361,6 +361,7 @@ class MessagesPresenter(
             roomId = room.roomId,
             roomName = roomInfo.name,
             roomAvatar = roomAvatar,
+            roomSubtitle = roomSubtitle(roomInfo.topic),
             heroes = heroes,
             userEventPermissions = userEventPermissions,
             composerState = composerState,
@@ -741,3 +742,15 @@ class MessagesPresenter(
         }
     }
 }
+
+private val BRIDGED_DM_TOPIC_PREFIX = Regex("^\\w+ private chat(?: · |$)")
+
+/**
+ * The line shown under the room name: the first line of the topic, which is the description of a bridged group. A
+ * bridged private chat's topic starts with e.g. "Telegram private chat · ", which the inbox already tells: only
+ * the details after it are kept, such as the username and phone number.
+ */
+internal fun roomSubtitle(topic: String?): String? =
+    topic?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() }
+        ?.replace(BRIDGED_DM_TOPIC_PREFIX, "")
+        ?.takeIf { it.isNotBlank() }

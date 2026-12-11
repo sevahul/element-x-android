@@ -318,6 +318,7 @@ fun MessagesView(
                             MessagesViewTopBar(
                                 roomName = state.roomName,
                                 roomAvatar = state.roomAvatar,
+                                roomSubtitle = state.roomSubtitle,
                                 isTombstoned = state.isTombstoned,
                                 heroes = state.heroes,
                                 dmUserIdentityState = state.dmUserVerificationState,
