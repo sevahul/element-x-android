@@ -33,4 +33,7 @@
     <string name="screen_room_attachment_tab_video_message">Circle</string>
     <string name="screen_room_attachment_tab_video">Video</string>
     <string name="screen_room_attachment_tab_formatting">Format</string>
+    <string name="screen_room_timeline_media_not_bridged">%1$s · not bridged</string>
+    <string name="screen_room_timeline_media_requested">%1$s · requested from the phone</string>
+    <string name="screen_room_timeline_media">Media</string>
 </resources>

@@ -157,6 +157,10 @@ fun TimelineItemEventContentView(
                     onContentLayoutChange = calculatedOnContentLayoutChange,
                 )
                 is TimelineItemNoticeContent if content.call != null -> TimelineItemCallView(call = content.call)
+                is TimelineItemNoticeContent if content.notBridged != null -> TimelineItemNotBridgedView(
+                    failure = content.notBridged,
+                    onContentLayoutChange = calculatedOnContentLayoutChange,
+                )
                 is TimelineItemTextBasedContent -> TimelineItemTextView(
                     content = content,
                     onLinkClick = onLinkClick,

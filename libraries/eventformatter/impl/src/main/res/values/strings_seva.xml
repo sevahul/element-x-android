@@ -2,4 +2,5 @@
 <resources>
     <string name="common_video_message">Video message</string>
     <string name="common_not_bridged">not bridged</string>
+    <string name="common_requested_from_phone">requested from the phone</string>
 </resources>

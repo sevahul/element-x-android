@@ -606,8 +606,9 @@ private fun TimelineItemEventRowContent(
             background to border
         }
         // Notices, e.g. a bridge saying some media couldn't be bridged, are outlined instead of filled, so they don't
-        // read as messages someone wrote.
-        val isNotice = (event.content as? TimelineItemNoticeContent)?.call == null && event.content is TimelineItemNoticeContent
+        // read as messages someone wrote. Media that wasn't bridged but has a caption is a message: its badge is
+        // outlined on its own.
+        val isNotice = (event.content as? TimelineItemNoticeContent)?.let { it.call == null && it.notBridged?.caption == null } == true
 
         MessageEventBubble(
             modifier = Modifier.layoutId(EventRowLayoutId.Message),

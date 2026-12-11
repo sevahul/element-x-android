@@ -10,6 +10,7 @@ package io.element.android.features.messages.impl.timeline.factories.event
 
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemNoticeContent
 import io.element.android.features.messages.impl.timeline.model.event.BridgedCall
+import io.element.android.features.messages.impl.timeline.model.event.BridgedMediaFailure
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -105,7 +106,10 @@ class TimelineItemEventFactory(
 
         val isMine = currentTimelineItem.event.isOwn || currentSender in ownBridgedAccounts.get()
         val content = when (val content = contentFactory.create(currentTimelineItem.event)) {
-            is TimelineItemNoticeContent -> content.copy(call = BridgedCall.parse(content.body, isOutgoing = isMine))
+            is TimelineItemNoticeContent -> content.copy(
+                call = BridgedCall.parse(content.body, isOutgoing = isMine),
+                notBridged = BridgedMediaFailure.parse(content.body),
+            )
             else -> content
         }
         return TimelineItem.Event(

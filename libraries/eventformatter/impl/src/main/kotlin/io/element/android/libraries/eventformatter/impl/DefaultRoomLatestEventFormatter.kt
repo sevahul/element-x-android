@@ -188,12 +188,16 @@ class DefaultRoomLatestEventFormatter(
 
     /**
      * A short preview for a bridge's notice that some media couldn't be bridged, e.g. "Failed to bridge photo, please
-     * view it on the WhatsApp app" -> "Image · not bridged", which says what was sent without the technical part.
+     * view it on the WhatsApp app" -> "Image · not bridged", which says what was sent without the technical part. The
+     * caption the bridge adds after it follows: "Image · not bridged · See you there!".
      */
     private fun bridgeFailurePreview(body: String): String? {
-        val kind = BRIDGE_FAILURE.find(body)?.groupValues?.get(1) ?: return null
+        val notice = body.substringBefore("\n\n")
+        val failed = BRIDGE_FAILURE.find(notice)
+        val pending = if (failed == null) BRIDGE_PENDING.find(notice) else null
+        val kind = (failed ?: pending)?.groupValues?.get(1) ?: return null
         val type = when {
-            kind.startsWith("photo") || kind.startsWith("image") -> sp.getString(CommonStrings.common_image)
+            kind.startsWith("photo") || kind.startsWith("image") || kind.startsWith("gif") -> sp.getString(CommonStrings.common_image)
             kind.startsWith("video") -> sp.getString(CommonStrings.common_video)
             kind.startsWith("sticker") -> sp.getString(CommonStrings.common_sticker)
             kind.startsWith("voice") -> sp.getString(CommonStrings.common_voice_message)
@@ -201,11 +205,14 @@ class DefaultRoomLatestEventFormatter(
             kind.startsWith("file") || kind.startsWith("document") -> sp.getString(CommonStrings.common_file)
             else -> kind.replaceFirstChar { it.uppercase() }
         }
-        return "$type · " + sp.getString(R.string.common_not_bridged)
+        val state = sp.getString(if (pending != null) R.string.common_requested_from_phone else R.string.common_not_bridged)
+        val caption = body.substringAfter("\n\n", "").trim().replace('\n', ' ')
+        return listOf(type, state, caption).filter { it.isNotEmpty() }.joinToString(" · ")
     }
 
     private companion object {
         val BRIDGE_FAILURE = Regex("^Failed to (?:bridge|download|reupload) ([a-z ]+?)(?:,| after|:| from|\\.|$)")
+        val BRIDGE_PENDING = Regex("^Old ([a-z ]+?)\\. Media will be requested")
     }
 
     private fun CharSequence.prefixIfNeeded(

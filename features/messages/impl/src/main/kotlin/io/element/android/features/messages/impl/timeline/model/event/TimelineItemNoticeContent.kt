@@ -20,6 +20,8 @@ data class TimelineItemNoticeContent(
     override val messageTree: DocumentNode? = null,
     // Set when the notice is a call bridged from Telegram, to show it as a call.
     val call: BridgedCall? = null,
+    // Set when the notice says media couldn't be bridged, to show a badge and the caption apart.
+    val notBridged: BridgedMediaFailure? = null,
 ) : TimelineItemTextBasedContent {
     override val type: String = "TimelineItemNoticeContent"
     override val plainText: String = htmlDocument?.toPlainText() ?: body
