@@ -306,7 +306,17 @@ class RoomListPresenter(
             isShowingArchive = isShowingArchive,
             syncStatus = syncStatus,
             inboxState = inboxes.summaries.takeIf { it.isNotEmpty() }?.let { summaries ->
-                InboxState(inboxes = summaries.toImmutableList(), selected = selectedInbox, roomInboxes = inboxes.roomInboxes)
+                val network = when (selectedInbox) {
+                    is Inbox.Network -> selectedInbox.name
+                    is Inbox.Account -> selectedInbox.network
+                    else -> null
+                }
+                InboxState(
+                    inboxes = summaries.toImmutableList(),
+                    selected = selectedInbox,
+                    roomInboxes = inboxes.roomInboxes,
+                    accounts = network?.let { inboxes.accounts[it] }.orEmpty().toImmutableList(),
+                )
             },
             // Same per-room count as the SDK's total unread notifications, so it can be subtracted from it.
             archivedNotificationCount = archivedRooms.sumOf { room ->

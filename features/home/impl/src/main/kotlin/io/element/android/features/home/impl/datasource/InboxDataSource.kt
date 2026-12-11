@@ -7,6 +7,13 @@
 
 package io.element.android.features.home.impl.datasource
 
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import io.element.android.libraries.sessionstorage.api.SessionStore
+import io.element.android.features.preferences.impl.accounts.NETWORKS
+import io.element.android.features.preferences.impl.accounts.BridgeApi
+import io.element.android.features.preferences.impl.accounts.BridgeAccess
 import io.element.android.libraries.matrix.api.timeline.item.event.RoomMembershipContent
 import io.element.android.libraries.matrix.api.roomlist.LatestEventValue
 import dev.zacsweers.metro.Inject
@@ -62,6 +69,8 @@ data class Inboxes(
     val summaries: List<InboxSummary>,
     val filters: Map<Inbox, RoomListFilter?>,
     val roomInboxes: RoomInboxes? = null,
+    /** The accounts of each messenger that has several, by its tab's network name. */
+    val accounts: Map<String, List<InboxSummary>> = emptyMap(),
 ) {
     companion object {
         val NONE = Inboxes(emptyList(), emptyMap())
@@ -72,7 +81,11 @@ data class Inboxes(
 private data class SpaceRooms(
     val bridged: Map<String, Set<RoomId>>,
     val own: List<OwnSpace>,
+    /** The accounts of each messenger that has several, e.g. two Instagram profiles, each with its own space. */
+    val accounts: Map<String, List<AccountSpace>> = emptyMap(),
 )
+
+private data class AccountSpace(val spaceId: RoomId, val name: String, val roomIds: Set<RoomId>)
 
 private data class OwnSpace(val roomId: RoomId, val name: String, val roomIds: Set<RoomId>)
 
@@ -89,6 +102,7 @@ class InboxDataSource(
     coroutineDispatchers: CoroutineDispatchers,
     @SessionCoroutineScope
     sessionCoroutineScope: CoroutineScope,
+    private val sessionStore: SessionStore,
 ) {
     private val sessionId = client.sessionId
 
@@ -103,27 +117,41 @@ class InboxDataSource(
             val descendantsBySpace = filters.associate { it.spaceRoom.roomId to it.descendants }
             val logins = filters.mapNotNull { filter ->
                 val match = BRIDGE_SPACE_TOPIC.find(filter.spaceRoom.topic.orEmpty()) ?: return@mapNotNull null
-                Triple(match.groupValues[1], match.groupValues[2], descendantsBySpace.allDescendants(filter.spaceRoom.roomId))
-            }
-            // Several accounts on one network, like two Instagram profiles, each get an inbox, named after the account.
-            val accountsByNetwork = logins.groupBy { it.first }.mapValues { (_, l) -> l.map { it.second }.distinct().size }
-            val bridged = logins
-                .groupBy(
-                    keySelector = { (network, account, _) ->
-                        if (accountsByNetwork.getValue(network) > 1 && account.isNotEmpty()) "$network · $account" else network
-                    },
-                    valueTransform = { it.third },
+                match.groupValues[1] to AccountSpace(
+                    spaceId = filter.spaceRoom.roomId,
+                    name = match.groupValues[2],
+                    roomIds = descendantsBySpace.allDescendants(filter.spaceRoom.roomId),
                 )
-                .mapValues { (_, roomIds) -> roomIds.flatten().toSet() }
+            }
+            // One tab per messenger; several accounts on it, like two Instagram profiles, are picked under the tabs.
+            val byNetwork = logins.groupBy(keySelector = { it.first }, valueTransform = { it.second })
+            val bridged = byNetwork.mapValues { (_, accounts) -> accounts.flatMap { it.roomIds }.toSet() }
+            val accounts = byNetwork.filterValues { it.size > 1 }
             val own = filters
                 .filter { it.level == 0 && !BRIDGE_SPACE_TOPIC.containsMatchIn(it.spaceRoom.topic.orEmpty()) }
                 .map { OwnSpace(it.spaceRoom.roomId, it.spaceRoom.displayName, descendantsBySpace.allDescendants(it.spaceRoom.roomId)) }
                 .sortedBy { it.name.lowercase() }
-            SpaceRooms(bridged, own)
+            SpaceRooms(bridged, own, accounts)
         }
         .distinctUntilChanged()
 
-    val inboxesFlow: Flow<Inboxes> = combine(spaceRoomsFlow, allRoomList.summaries) { spaceRooms, rooms ->
+    /** How each account is told apart, its @username, by its space: from the bridges, when there are several. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val handlesFlow: Flow<Map<RoomId, String>> = spaceRoomsFlow
+        .map { rooms -> rooms.accounts.isNotEmpty() }
+        .distinctUntilChanged()
+        .mapLatest { hasAccounts -> if (hasAccounts) fetchHandles() else emptyMap() }
+        .onStart { emit(emptyMap()) }
+
+    private suspend fun fetchHandles(): Map<RoomId, String> {
+        val session = sessionStore.getSession(sessionId.value) ?: return emptyMap()
+        val api = BridgeApi(BridgeAccess(session.homeserverUrl, session.accessToken))
+        return NETWORKS.flatMap { (bridge, _) -> runCatching { api.logins(bridge) }.getOrDefault(emptyList()) }
+            .mapNotNull { login -> login.spaceRoom?.let { space -> login.handle?.let { RoomId(space) to it } } }
+            .toMap()
+    }
+
+    val inboxesFlow: Flow<Inboxes> = combine(spaceRoomsFlow, allRoomList.summaries, handlesFlow) { spaceRooms, rooms, handles ->
         // The chats with the bridges' bots have a tab of their own, like the Bots space on the web, and leave the others.
         val botRoomIds = rooms.filter { it.isBridgeBotChat() }.map { it.roomId }.toSet()
         val bridgedRoomIds = spaceRooms.bridged.withRoomsOfBridgeUsers(rooms).mapValues { (_, ids) -> ids - botRoomIds }
@@ -158,6 +186,14 @@ class InboxDataSource(
                 spaceRooms.own.forEach { space ->
                     put(Inbox.Space(space.roomId.value), RoomListFilter.Identifiers(space.roomIds.filter { it in chatRoomIds }.sortedBy { it.value }))
                 }
+                spaceRooms.accounts.forEach { (network, accounts) ->
+                    accounts.forEach { account ->
+                        put(
+                            Inbox.Account(network, account.spaceId.value),
+                            RoomListFilter.Identifiers(account.roomIds.filter { it in chatRoomIds && it !in botRoomIds }.sortedBy { it.value }),
+                        )
+                    }
+                }
                 put(Inbox.Bots, RoomListFilter.Identifiers(botRoomIds.filter { it in chatRoomIds }.sortedBy { it.value }))
             },
             roomInboxes = RoomInboxes(
@@ -165,7 +201,20 @@ class InboxDataSource(
                     .flatMap { network -> bridgedRoomIds.getValue(network).map { it to Inbox.Network(network) } }
                     .toMap()
                     .toImmutableMap(),
+                accountNumbers = spaceRooms.accounts.values
+                    .flatMap { accounts -> accounts.flatMapIndexed { index, account -> account.roomIds.map { it to index + 1 } } }
+                    .toMap()
+                    .toImmutableMap(),
             ),
+            accounts = spaceRooms.accounts.mapValues { (network, accounts) ->
+                accounts.mapIndexed { index, account ->
+                    InboxSummary(
+                        inbox = Inbox.Account(network, account.spaceId.value),
+                        unreadChats = chatRooms.countUnread { it in account.roomIds },
+                        label = handles[account.spaceId] ?: account.name.ifEmpty { "Account ${index + 1}" },
+                    )
+                }
+            },
         )
     }
         .flowOn(coroutineDispatchers.computation)

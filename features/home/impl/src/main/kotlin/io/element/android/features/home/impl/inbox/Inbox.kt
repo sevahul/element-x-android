@@ -7,6 +7,7 @@
 
 package io.element.android.features.home.impl.inbox
 
+import kotlinx.collections.immutable.persistentListOf
 import androidx.compose.runtime.Immutable
 import kotlinx.collections.immutable.ImmutableList
 
@@ -28,6 +29,12 @@ sealed interface Inbox {
     /** The rooms of one bridged network, e.g. "Telegram". */
     data class Network(val name: String) : Inbox
 
+    /**
+     * One account's rooms, when a messenger has several, e.g. two Instagram profiles: by the network and the account's
+     * space; its name, the account's @username, is the [InboxSummary.label].
+     */
+    data class Account(val network: String, val spaceId: String) : Inbox
+
     /** The rooms of a space of the user's own, by the space's room ID; its name is the [InboxSummary.label]. */
     data class Space(val roomId: String) : Inbox
 
@@ -39,6 +46,7 @@ sealed interface Inbox {
             All -> KEY_ALL
             is Network -> KEY_NETWORK_PREFIX + name
             is Space -> KEY_SPACE_PREFIX + roomId
+            is Account -> KEY_ACCOUNT_PREFIX + network + "|" + spaceId
         }
 
     companion object {
@@ -47,12 +55,15 @@ sealed interface Inbox {
         private const val KEY_BOTS = "bots"
         private const val KEY_NETWORK_PREFIX = "network:"
         private const val KEY_SPACE_PREFIX = "space:"
+        private const val KEY_ACCOUNT_PREFIX = "account:"
 
         fun fromKey(key: String): Inbox = when {
             key == KEY_MATRIX -> Matrix
             key == KEY_BOTS -> Bots
             key.startsWith(KEY_NETWORK_PREFIX) -> Network(key.removePrefix(KEY_NETWORK_PREFIX))
             key.startsWith(KEY_SPACE_PREFIX) -> Space(key.removePrefix(KEY_SPACE_PREFIX))
+            key.startsWith(KEY_ACCOUNT_PREFIX) -> key.removePrefix(KEY_ACCOUNT_PREFIX).split("|", limit = 2)
+                .let { parts -> Account(parts[0], parts.getOrElse(1) { "" }) }
             else -> All
         }
     }
@@ -78,4 +89,10 @@ data class InboxState(
     val inboxes: ImmutableList<InboxSummary>,
     val selected: Inbox,
     val roomInboxes: RoomInboxes? = null,
-)
+    /** The accounts of the selected messenger, when it has several: the row under the tabs to pick one. */
+    val accounts: ImmutableList<InboxSummary> = persistentListOf(),
+) {
+    /** The tab that's selected: the messenger, also while one of its accounts is. */
+    val selectedTab: Inbox
+        get() = (selected as? Inbox.Account)?.let { Inbox.Network(it.network) } ?: selected
+}

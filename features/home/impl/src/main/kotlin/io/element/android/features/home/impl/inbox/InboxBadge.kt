@@ -7,6 +7,7 @@
 
 package io.element.android.features.home.impl.inbox
 
+import kotlinx.collections.immutable.persistentMapOf
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -47,8 +48,12 @@ import kotlinx.collections.immutable.ImmutableMap
 @Immutable
 data class RoomInboxes(
     private val bridged: ImmutableMap<RoomId, Inbox.Network>,
+    private val accountNumbers: ImmutableMap<RoomId, Int> = persistentMapOf(),
 ) {
     fun of(roomId: RoomId): Inbox = bridged[roomId] ?: Inbox.Matrix
+
+    /** Which of its messenger's accounts a room is of, from 1, when the messenger has several. */
+    fun accountNumber(roomId: RoomId): Int? = accountNumbers[roomId]
 }
 
 /** Null when there are no badges to show: no bridge is set up, or the list only has the rooms of one inbox. */
@@ -62,17 +67,33 @@ internal fun InboxBadgedAvatar(
     modifier: Modifier = Modifier,
     avatar: @Composable () -> Unit,
 ) {
-    val inbox = LocalRoomInboxes.current?.of(roomId)
+    val roomInboxes = LocalRoomInboxes.current
+    val inbox = roomInboxes?.of(roomId)
+    val accountNumber = roomInboxes?.accountNumber(roomId)
     Box(modifier = modifier) {
         avatar()
         if (inbox != null) {
+            val size = if (avatarSize >= 40.dp) 18.dp else 14.dp
             InboxBadge(
                 inbox = inbox,
-                size = if (avatarSize >= 40.dp) 18.dp else 14.dp,
+                size = size,
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .offset(x = 3.dp, y = 3.dp),
             )
+            // Which account of the messenger, when it has several: the same person can be there twice.
+            if (accountNumber != null) {
+                Text(
+                    text = accountNumber.toString(),
+                    color = ElementTheme.colors.textOnSolidPrimary,
+                    style = TextStyle(fontSize = (size.value * 0.5f).sp, fontWeight = FontWeight.Bold),
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .offset(x = 3.dp - size + 2.dp, y = 3.dp)
+                        .background(ElementTheme.colors.bgActionPrimaryRest, CircleShape)
+                        .padding(horizontal = 4.dp),
+                )
+            }
         }
     }
 }
@@ -124,6 +145,7 @@ private data class BadgeStyle(
 @Composable
 private fun Inbox.badgeStyle(): BadgeStyle = when (this) {
     Inbox.All, Inbox.Matrix -> BadgeStyle(background = SolidColor(Color(0xFF1A1A1A)), letter = "[m]")
+    is Inbox.Account -> Inbox.Network(network).badgeStyle()
     Inbox.Bots -> BadgeStyle(background = SolidColor(Color(0xFF6B7280)), letter = "B")
     is Inbox.Space -> BadgeStyle(background = SolidColor(Color(0xFF6B7280)), letter = "•")
     // The name may have the account after it, e.g. "Instagram · seva", with several accounts on the network.

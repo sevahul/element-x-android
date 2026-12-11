@@ -32,7 +32,11 @@ val NETWORKS = listOf(
 
 data class BridgeLoginFlow(val id: String, val name: String, val description: String)
 
-data class BridgeLogin(val id: String, val name: String, val state: String?)
+/**
+ * @param spaceRoom the account's personal space, which holds its chats.
+ * @param handle how the account is told apart from another one on the same messenger: its @username, else its phone.
+ */
+data class BridgeLogin(val id: String, val name: String, val state: String?, val spaceRoom: String? = null, val handle: String? = null)
 
 /**
  * A step of a bridge's login, as the bridge describes it (bridgev2 provisioning v3): a form, cookies from a website,
@@ -58,10 +62,14 @@ class BridgeApi(private val access: BridgeAccess) {
 
     suspend fun logins(bridge: String): List<BridgeLogin> =
         call(bridge, "/v3/whoami").optJSONArray("logins").objects().map { login ->
+            val profile = login.optJSONObject("profile")
             BridgeLogin(
                 id = login.optString("id"),
                 name = login.optString("name").ifEmpty { login.optString("id") },
                 state = login.optJSONObject("state")?.optString("state_event")?.takeIf { it.isNotEmpty() },
+                spaceRoom = login.optString("space_room").takeIf { it.isNotEmpty() },
+                handle = profile?.optString("username")?.takeIf { it.isNotEmpty() }?.let { "@$it" }
+                    ?: profile?.optString("phone")?.takeIf { it.isNotEmpty() },
             )
         }
 

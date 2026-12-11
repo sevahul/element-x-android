@@ -340,7 +340,7 @@ private fun HomeScaffold(
                 when (state.currentHomeNavigationBarItem) {
                     HomeNavigationBarItem.Chats -> CompositionLocalProvider(
                         // In an inbox's own tab every chat is from that inbox: the badges only help in "All".
-                        LocalRoomInboxes provides roomListState.inboxState?.takeIf { it.selected == Inbox.All }?.roomInboxes,
+                        LocalRoomInboxes provides roomListState.inboxState?.takeIf { it.selected == Inbox.All || it.accounts.isNotEmpty() }?.roomInboxes,
                     ) {
                         RoomListContentView(
                             contentState = roomListState.contentState,

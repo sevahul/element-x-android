@@ -139,7 +139,7 @@ private fun NetworkRow(api: BridgeApi, bridge: String, name: String, refresh: In
                 onSuccess = { list ->
                     list.forEach { login ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("${login.name} · ${stateText(login.state)}", modifier = Modifier.weight(1f))
+                            Text("${login.name}${login.handle?.let { " ($it)" }.orEmpty()} · ${stateText(login.state)}", modifier = Modifier.weight(1f))
                             TextButton(onClick = {
                                 scope.launch {
                                     runCatching { api.logout(bridge, login.id) }

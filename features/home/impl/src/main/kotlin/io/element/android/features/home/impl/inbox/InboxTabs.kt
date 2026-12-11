@@ -60,7 +60,7 @@ internal fun InboxTabs(
             items(state.inboxes, key = { it.inbox.key }) { summary ->
                 InboxTab(
                     summary = summary,
-                    isSelected = summary.inbox == state.selected,
+                    isSelected = summary.inbox == state.selectedTab,
                     onClick = { onSelectInbox(summary.inbox) },
                 )
             }
@@ -134,6 +134,58 @@ private fun InboxTab(
     }
 }
 
+/**
+ * The accounts of the selected messenger when it has several, under the tabs: all of them, or one, each with its
+ * number, the one on the badges of its chats.
+ */
+@Composable
+internal fun InboxAccounts(
+    state: InboxState,
+    onSelectInbox: (Inbox) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (state.accounts.isEmpty()) return
+    val network = state.selectedTab
+    LazyRow(modifier = modifier, contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        item(key = "all") {
+            AccountChip(label = stringResource(R.string.screen_roomlist_inbox_all), isSelected = state.selected == network, onClick = { onSelectInbox(network) })
+        }
+        state.accounts.forEachIndexed { index, summary ->
+            item(key = summary.inbox.key) {
+                AccountChip(
+                    label = "${index + 1} · ${summary.label.orEmpty()}",
+                    unread = summary.unreadChats,
+                    isSelected = state.selected == summary.inbox,
+                    onClick = { onSelectInbox(summary.inbox) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccountChip(label: String, isSelected: Boolean, onClick: () -> Unit, unread: Int = 0) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(if (isSelected) ElementTheme.colors.bgActionPrimaryRest else ElementTheme.colors.bgSubtleSecondary)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            text = label,
+            style = ElementTheme.typography.fontBodySmMedium,
+            color = if (isSelected) ElementTheme.colors.textOnSolidPrimary else ElementTheme.colors.textPrimary,
+            maxLines = 1,
+        )
+        if (unread > 0) {
+            UnreadIndicatorAtom(count = unread.toLong(), color = if (isSelected) ElementTheme.colors.textOnSolidPrimary else ElementTheme.colors.iconAccentPrimary)
+        }
+    }
+}
+
 @Composable
 internal fun Inbox.title(): String = when (this) {
     Inbox.All -> stringResource(R.string.screen_roomlist_inbox_all)
@@ -142,6 +194,7 @@ internal fun Inbox.title(): String = when (this) {
     // The bridge calls Messenger "Facebook Messenger": too long for a tab.
     is Inbox.Network -> name.removePrefix("Facebook ")
     is Inbox.Space -> roomId
+    is Inbox.Account -> network
 }
 
 @PreviewsDayNight

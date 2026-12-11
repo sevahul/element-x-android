@@ -62,6 +62,7 @@ import io.element.android.features.home.impl.filters.RoomListFiltersView
 import io.element.android.features.home.impl.filters.aRoomListFiltersState
 import io.element.android.features.home.impl.inbox.Inbox
 import io.element.android.features.home.impl.inbox.InboxState
+import io.element.android.features.home.impl.inbox.InboxAccounts
 import io.element.android.features.home.impl.inbox.InboxTabs
 import io.element.android.features.home.impl.roomlist.SyncStatus
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersEvent
@@ -208,6 +209,12 @@ fun HomeTopBar(
                                     )
                                 }
                             },
+                        )
+                        // A messenger with several accounts, like two Instagram profiles: all of them, or one.
+                        InboxAccounts(
+                            state = inboxState,
+                            onSelectInbox = onSelectInbox,
+                            modifier = Modifier.padding(contentPadding).padding(bottom = 8.dp),
                         )
                     }
                     if (inboxState == null || showFilters || filtersState.hasAnyFilterSelected) {
