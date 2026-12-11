@@ -90,6 +90,12 @@ interface JoinedRoom : BaseRoom {
     suspend fun typingNotice(isTyping: Boolean): Result<Unit>
 
     /**
+     * Sends an event with the given JSON content as is, encrypted in an encrypted room, for content the timeline can't
+     * send, such as Telemat's own fields.
+     */
+    suspend fun sendRaw(eventType: String, contentJson: String): Result<Unit>
+
+    /**
      * Invites a user to this room.
      *
      * @param id the user to invite.

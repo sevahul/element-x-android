@@ -61,7 +61,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import io.element.android.libraries.matrix.api.room.JoinedRoom
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import io.element.android.features.messages.impl.voicemessages.transcription.VoiceTranscriber
-import io.element.android.libraries.matrix.api.room.CreateTimelineParams
+import org.json.JSONObject
 import timber.log.Timber
 
 @AssistedInject
@@ -360,12 +360,25 @@ class DefaultVoiceMessageComposerPresenter(
                 .getOrNull()
                 ?.takeIf { it.isNotBlank() }
                 ?: return
-            val body = "Auto-transcription: $text"
-            when (val mode = timelineMode) {
-                is Timeline.Mode.Thread -> room.createTimeline(CreateTimelineParams.Threaded(threadRootEventId = mode.threadRootId))
-                    .onSuccess { timeline -> timeline.use { it.sendMessage(body, null, emptyList(), asPlainText = true) } }
-                else -> room.liveTimeline.sendMessage(body, null, emptyList(), asPlainText = true)
-            }.onFailure { Timber.e(it, "Failed to send the voice message's text") }
+            // The body keeps the prefix for the other side; Telemat apps read the text from app.telemat.transcript_of
+            // (telemat-server docs/FORMAT.md).
+            val content = JSONObject()
+                .put("msgtype", "m.text")
+                .put("body", "Auto-transcription: $text")
+                .put("app.telemat.transcript_of", JSONObject().put("text", text))
+            (timelineMode as? Timeline.Mode.Thread)?.let { thread ->
+                val root = thread.threadRootId.value
+                content.put(
+                    "m.relates_to",
+                    JSONObject()
+                        .put("rel_type", "m.thread")
+                        .put("event_id", root)
+                        .put("is_falling_back", true)
+                        .put("m.in_reply_to", JSONObject().put("event_id", root)),
+                )
+            }
+            room.sendRaw("m.room.message", content.toString())
+                .onFailure { Timber.e(it, "Failed to send the voice message's text") }
         } finally {
             copy.delete()
         }

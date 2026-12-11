@@ -37,6 +37,8 @@ import io.element.android.libraries.matrix.api.sync.SyncService
 import io.element.android.libraries.sessionstorage.api.SessionStore
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CoroutineScope
+import io.element.android.features.preferences.impl.TelematSettings
+import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
@@ -56,6 +58,7 @@ class HomePresenter(
     @AppCoroutineScope
     private val appCoroutineScope: CoroutineScope,
     private val appUpdateChecker: AppUpdateChecker,
+    private val appPreferencesStore: AppPreferencesStore,
 ) : Presenter<HomeState> {
     private val currentUserWithNeighborsBuilder = CurrentUserWithNeighborsBuilder()
 
@@ -111,6 +114,10 @@ class HomePresenter(
         }
         LaunchedEffect(Unit) {
             appUpdateChecker.check()
+        }
+        LaunchedEffect(Unit) {
+            // Telemat's settings kept on the account, which the web app or another device may have changed.
+            TelematSettings.pull(client, appPreferencesStore)
         }
         val appUpdates by appUpdateChecker.updatesFlow.collectAsState()
         // Avatar indicator

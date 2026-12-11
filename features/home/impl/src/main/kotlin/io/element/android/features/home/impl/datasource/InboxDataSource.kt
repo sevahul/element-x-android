@@ -65,9 +65,18 @@ data class Inboxes(
     }
 }
 
+/** The rooms of the user's spaces: of each bridge's, by network name, and of the user's own top-level ones. */
+private data class SpaceRooms(
+    val bridged: Map<String, Set<RoomId>>,
+    val own: List<OwnSpace>,
+)
+
+private data class OwnSpace(val roomId: RoomId, val name: String, val roomIds: Set<RoomId>)
+
 /**
- * Splits the rooms by messenger. A bridged room is found from the bridge's personal space, which every mautrix
- * bridge (Telegram, WhatsApp, Signal, Messenger...) fills with the rooms it bridges for the user.
+ * Splits the rooms by space, like the space bar of Telemat for the web: a tab per bridge's personal space, which every
+ * mautrix bridge (Telegram, WhatsApp, Signal, Messenger...) fills with the rooms it bridges for the user, shown as the
+ * messenger; a tab per top-level space of the user's own; and "Matrix", the rooms outside any space.
  */
 @Inject
 @SingleIn(SessionScope::class)
@@ -86,8 +95,7 @@ class InboxDataSource(
         coroutineScope = sessionCoroutineScope,
     )
 
-    /** The rooms of each bridged network, by network name. */
-    private val bridgedRoomIdsFlow: Flow<Map<String, Set<RoomId>>> = client.spaceService.spaceFiltersFlow
+    private val spaceRoomsFlow: Flow<SpaceRooms> = client.spaceService.spaceFiltersFlow
         .map { filters ->
             val descendantsBySpace = filters.associate { it.spaceRoom.roomId to it.descendants }
             val logins = filters.mapNotNull { filter ->
@@ -96,7 +104,7 @@ class InboxDataSource(
             }
             // Several accounts on one network, like two Instagram profiles, each get an inbox, named after the account.
             val accountsByNetwork = logins.groupBy { it.first }.mapValues { (_, l) -> l.map { it.second }.distinct().size }
-            logins
+            val bridged = logins
                 .groupBy(
                     keySelector = { (network, account, _) ->
                         if (accountsByNetwork.getValue(network) > 1 && account.isNotEmpty()) "$network · $account" else network
@@ -104,13 +112,19 @@ class InboxDataSource(
                     valueTransform = { it.third },
                 )
                 .mapValues { (_, roomIds) -> roomIds.flatten().toSet() }
+            val own = filters
+                .filter { it.level == 0 && !BRIDGE_SPACE_TOPIC.containsMatchIn(it.spaceRoom.topic.orEmpty()) }
+                .map { OwnSpace(it.spaceRoom.roomId, it.spaceRoom.displayName, descendantsBySpace.allDescendants(it.spaceRoom.roomId)) }
+                .sortedBy { it.name.lowercase() }
+            SpaceRooms(bridged, own)
         }
         .distinctUntilChanged()
 
-    val inboxesFlow: Flow<Inboxes> = combine(bridgedRoomIdsFlow, allRoomList.summaries) { spaceRoomIds, rooms ->
-        val bridgedRoomIds = spaceRoomIds.withRoomsOfBridgeUsers(rooms)
-        if (bridgedRoomIds.isEmpty()) return@combine Inboxes.NONE
+    val inboxesFlow: Flow<Inboxes> = combine(spaceRoomsFlow, allRoomList.summaries) { spaceRooms, rooms ->
+        val bridgedRoomIds = spaceRooms.bridged.withRoomsOfBridgeUsers(rooms)
+        if (bridgedRoomIds.isEmpty() && spaceRooms.own.isEmpty()) return@combine Inboxes.NONE
         val allBridgedRoomIds = bridgedRoomIds.values.flatten().toSet()
+        val inAnySpace = allBridgedRoomIds + spaceRooms.own.flatMap { it.roomIds }
         // Like in Telegram, a bridged chat without any message, e.g. a Messenger message request with no history,
         // isn't listed until a message comes: it would show the bridge adding the user, from when it was bridged.
         val chatRooms = rooms.filterNot { it.info.isSpace || (it.roomId in allBridgedRoomIds && it.hasNoMessages()) }
@@ -118,19 +132,25 @@ class InboxDataSource(
         Inboxes(
             summaries = buildList {
                 add(InboxSummary(Inbox.All, chatRooms.countUnread { true }))
-                add(InboxSummary(Inbox.Matrix, chatRooms.countUnread { it !in allBridgedRoomIds }))
+                add(InboxSummary(Inbox.Matrix, chatRooms.countUnread { it !in inAnySpace }))
                 networks.forEach { network ->
                     val roomIds = bridgedRoomIds.getValue(network)
                     add(InboxSummary(Inbox.Network(network), chatRooms.countUnread { it in roomIds }))
+                }
+                spaceRooms.own.forEach { space ->
+                    add(InboxSummary(Inbox.Space(space.roomId.value), chatRooms.countUnread { it in space.roomIds }, label = space.name))
                 }
             },
             filters = buildMap {
                 // Sorted, so the filter only changes when the rooms in the inbox change.
                 put(Inbox.All, RoomListFilter.Identifiers(chatRooms.map { it.roomId }.sortedBy { it.value }))
-                put(Inbox.Matrix, RoomListFilter.Identifiers(chatRooms.map { it.roomId }.filterNot { it in allBridgedRoomIds }.sortedBy { it.value }))
+                put(Inbox.Matrix, RoomListFilter.Identifiers(chatRooms.map { it.roomId }.filterNot { it in inAnySpace }.sortedBy { it.value }))
+                val chatRoomIds = chatRooms.map { it.roomId }.toSet()
                 networks.forEach { network ->
-                    val chatRoomIds = chatRooms.map { it.roomId }.toSet()
                     put(Inbox.Network(network), RoomListFilter.Identifiers(bridgedRoomIds.getValue(network).filter { it in chatRoomIds }.sortedBy { it.value }))
+                }
+                spaceRooms.own.forEach { space ->
+                    put(Inbox.Space(space.roomId.value), RoomListFilter.Identifiers(space.roomIds.filter { it in chatRoomIds }.sortedBy { it.value }))
                 }
             },
             roomInboxes = RoomInboxes(

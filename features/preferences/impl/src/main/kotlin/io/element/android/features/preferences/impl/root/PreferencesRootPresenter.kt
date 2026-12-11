@@ -8,6 +8,7 @@
 
 package io.element.android.features.preferences.impl.root
 
+import io.element.android.features.preferences.impl.TelematSettings
 import io.element.android.libraries.preferences.api.store.PhotoGroupDisplay
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -81,6 +82,10 @@ class PreferencesRootPresenter(
         val photoGroups by remember { appPreferencesStore.getPhotoGroupDisplayFlow() }.collectAsState(PhotoGroupDisplay.Auto)
         val sendVoiceTranscript by remember { appPreferencesStore.getSendVoiceTranscriptFlow() }.collectAsState(false)
         LaunchedEffect(Unit) {
+            // The settings may have been changed on another device or in the web app.
+            TelematSettings.pull(matrixClient, appPreferencesStore)
+        }
+        LaunchedEffect(Unit) {
             // Force a refresh of the profile
             matrixClient.getUserProfile()
         }
@@ -153,9 +158,11 @@ class PreferencesRootPresenter(
                 is PreferencesRootEvent.RecoverWhatsAppMedia -> whatsAppMediaRecovery.start(event.folder)
                 is PreferencesRootEvent.SetPhotoGroups -> sessionCoroutineScope.launch {
                     appPreferencesStore.setPhotoGroupDisplay(event.option.display)
+                    TelematSettings.setPhotoGroups(matrixClient, event.option.display)
                 }
                 is PreferencesRootEvent.SetSendVoiceTranscript -> sessionCoroutineScope.launch {
                     appPreferencesStore.setSendVoiceTranscript(event.enabled)
+                    TelematSettings.setSendVoiceTranscript(matrixClient, event.enabled)
                 }
                 is PreferencesRootEvent.OnVersionInfoClick -> {
                     showDeveloperSettingsProvider.unlockDeveloperSettings(coroutineScope)

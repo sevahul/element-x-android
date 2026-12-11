@@ -123,7 +123,8 @@ class RoomListPresenter(
         val leaveRoomState = leaveRoomPresenter.present()
         val filtersState = filtersPresenter.present()
         val searchState = searchPresenter.present()
-        val spaceFiltersState = spaceFiltersPresenter.present()
+        // Telemat: spaces are the inbox tabs, like the space bar on the web, so they aren't offered as a filter too.
+        val spaceFiltersState: SpaceFiltersState = SpaceFiltersState.Disabled
         val acceptDeclineInviteState = acceptDeclineInvitePresenter.present()
         val globalSearchState = globalSearchPresenter.present()
 

@@ -121,6 +121,12 @@ class FakeJoinedRoom(
         typingNoticeResult(isTyping)
     }
 
+    var sendRawResult: (String, String) -> Result<Unit> = { _, _ -> Result.success(Unit) }
+
+    override suspend fun sendRaw(eventType: String, contentJson: String): Result<Unit> = simulateLongTask {
+        sendRawResult(eventType, contentJson)
+    }
+
     override suspend fun inviteUserById(id: UserId): Result<Unit> = simulateLongTask {
         inviteUserResult(id)
     }

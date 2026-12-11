@@ -7,6 +7,8 @@
 
 package io.element.android.features.messages.impl.timeline.model.event
 
+import org.json.JSONObject
+
 /**
  * Media a bridge couldn't bring over, which it sends as a notice like "Failed to bridge photo, please view it on the
  * WhatsApp app", followed by the caption: the timeline shows a small badge for the media, and the caption as what the
@@ -25,6 +27,24 @@ data class BridgedMediaFailure(
     companion object {
         private val FAILED = Regex("^Failed to (?:bridge|download|reupload) ([a-z ]+?)(?:,| after|:| from|\\.|$)")
         private val PENDING = Regex("^Old ([a-z ]+?)\\. Media will be requested")
+
+        /** Media a bridge couldn't bring over, from its `app.telemat.not_bridged` field. */
+        fun fromContent(content: JSONObject?): BridgedMediaFailure? {
+            val data = content?.optJSONObject("app.telemat.not_bridged") ?: return null
+            return BridgedMediaFailure(
+                kind = when (data.optString("media")) {
+                    "image" -> Kind.Image
+                    "video" -> Kind.Video
+                    "sticker" -> Kind.Sticker
+                    "voice" -> Kind.Voice
+                    "audio" -> Kind.Audio
+                    "file" -> Kind.File
+                    else -> Kind.Media
+                },
+                isPending = data.optBoolean("pending", false),
+                caption = data.optString("caption").takeIf { it.isNotEmpty() },
+            )
+        }
 
         fun parse(body: String): BridgedMediaFailure? {
             val notice = body.substringBefore("\n\n")

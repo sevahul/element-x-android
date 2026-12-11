@@ -19,11 +19,14 @@ sealed interface Inbox {
     /** Every room. The default inbox. */
     data object All : Inbox
 
-    /** Every room that isn't bridged. */
+    /** Every room outside a space, which leaves the rooms that aren't bridged. */
     data object Matrix : Inbox
 
     /** The rooms of one bridged network, e.g. "Telegram". */
     data class Network(val name: String) : Inbox
+
+    /** The rooms of a space of the user's own, by the space's room ID; its name is the [InboxSummary.label]. */
+    data class Space(val roomId: String) : Inbox
 
     /** A stable key, to save the selected inbox. */
     val key: String
@@ -31,16 +34,19 @@ sealed interface Inbox {
             Matrix -> KEY_MATRIX
             All -> KEY_ALL
             is Network -> KEY_NETWORK_PREFIX + name
+            is Space -> KEY_SPACE_PREFIX + roomId
         }
 
     companion object {
         private const val KEY_MATRIX = "matrix"
         private const val KEY_ALL = "all"
         private const val KEY_NETWORK_PREFIX = "network:"
+        private const val KEY_SPACE_PREFIX = "space:"
 
         fun fromKey(key: String): Inbox = when {
             key == KEY_MATRIX -> Matrix
             key.startsWith(KEY_NETWORK_PREFIX) -> Network(key.removePrefix(KEY_NETWORK_PREFIX))
+            key.startsWith(KEY_SPACE_PREFIX) -> Space(key.removePrefix(KEY_SPACE_PREFIX))
             else -> All
         }
     }
@@ -48,11 +54,13 @@ sealed interface Inbox {
 
 /**
  * @param unreadChats the number of chats with unread notifications in this inbox, archived chats left out.
+ * @param label the name shown on the tab of a [Inbox.Space].
  */
 @Immutable
 data class InboxSummary(
     val inbox: Inbox,
     val unreadChats: Int,
+    val label: String? = null,
 )
 
 /**

@@ -12,6 +12,7 @@ import io.element.android.features.messages.impl.timeline.model.event.TimelineIt
 import io.element.android.features.messages.impl.timeline.model.event.BridgedCall
 import io.element.android.features.messages.impl.timeline.model.event.TimelineItemTextContent
 import io.element.android.features.messages.impl.timeline.model.event.BridgedMediaFailure
+import io.element.android.features.messages.impl.timeline.model.event.telematContent
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -106,13 +107,23 @@ class TimelineItemEventFactory(
         }
 
         val isMine = currentTimelineItem.event.isOwn || currentSender in ownBridgedAccounts.get()
+        // Telemat's fields from the bridges (telemat-server docs/FORMAT.md), read only for the events that can have them:
+        // notices, and texts from WhatsApp; the text is still read for events bridged before the fields existed.
+        val debugInfo = currentTimelineItem.event.timelineItemDebugInfoProvider
         val content = when (val content = contentFactory.create(currentTimelineItem.event)) {
-            is TimelineItemNoticeContent -> content.copy(
-                call = BridgedCall.parse(content.body, isOutgoing = isMine),
-                notBridged = BridgedMediaFailure.parse(content.body),
-            )
+            is TimelineItemNoticeContent -> {
+                val raw = telematContent(debugInfo)
+                content.copy(
+                    call = BridgedCall.fromContent(raw, isOutgoing = isMine) ?: BridgedCall.parse(content.body, isOutgoing = isMine),
+                    notBridged = BridgedMediaFailure.fromContent(raw) ?: BridgedMediaFailure.parse(content.body),
+                )
+            }
             // The bridge sends a ringing WhatsApp call as a text: shown as a call too.
-            is TimelineItemTextContent -> BridgedCall.parseRinging(content.body)?.let { call ->
+            is TimelineItemTextContent -> (
+                currentSender.value.takeIf { it.startsWith("@whatsapp_") }
+                    ?.let { BridgedCall.fromContent(telematContent(debugInfo), isOutgoing = false) }
+                    ?: BridgedCall.parseRinging(content.body)
+                )?.let { call ->
                 TimelineItemNoticeContent(
                     body = content.body,
                     htmlDocument = content.htmlDocument,

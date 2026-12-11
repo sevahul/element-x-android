@@ -7,6 +7,8 @@
 
 package io.element.android.features.messages.impl.timeline.model.event
 
+import org.json.JSONObject
+
 /**
  * A call made on Telegram, which the bridge sends as a notice like "Video call missed" or "Call ended (2 minutes and
  * 5 seconds)": the timeline shows it as a call, like Telegram does.
@@ -27,6 +29,24 @@ data class BridgedCall(
         private val CALL_NOTICE = Regex("^(Video call|Call) (ended|missed|rejected|disconnected)(?: \\((.+)\\))?$")
         private val CALL_STARTED_NOTICE = Regex("^Started a (video )?call$")
         private val WHATSAPP_RINGING = Regex("^Incoming (video )?call\\. Use the WhatsApp app to answer\\.$")
+
+        /** A call from the bridge's `app.telemat.call` field, which events bridged before it existed don't have. */
+        fun fromContent(content: JSONObject?, isOutgoing: Boolean): BridgedCall? {
+            val call = content?.optJSONObject("app.telemat.call") ?: return null
+            val seconds = call.optLong("duration", 0L)
+            return BridgedCall(
+                isVideo = call.optBoolean("video", false),
+                outcome = when (call.optString("state")) {
+                    "ringing" -> Outcome.Ringing
+                    "missed" -> Outcome.Missed
+                    "declined" -> Outcome.Declined
+                    "ended" -> Outcome.Ended
+                    else -> return null
+                },
+                isOutgoing = isOutgoing,
+                duration = seconds.takeIf { it > 0 }?.let(::formatSeconds),
+            )
+        }
 
         /** WhatsApp's "Incoming call. Use the WhatsApp app to answer.", which the bridge edits into how it ended. */
         fun parseRinging(body: String): BridgedCall? {
@@ -67,6 +87,10 @@ data class BridgedCall(
                     else -> value
                 }
             }
+            return formatSeconds(seconds)
+        }
+
+        private fun formatSeconds(seconds: Long): String {
             val hours = seconds / 3600
             val minutes = seconds % 3600 / 60
             return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, seconds % 60) else "%d:%02d".format(minutes, seconds % 60)
