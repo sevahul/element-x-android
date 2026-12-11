@@ -7,6 +7,7 @@
 
 package io.element.android.features.messages.impl.timeline
 
+import io.element.android.libraries.preferences.api.store.PhotoGroupDisplay
 import androidx.compose.runtime.staticCompositionLocalOf
 import io.element.android.libraries.matrix.api.core.UserId
 
@@ -31,4 +32,6 @@ data class ComposeLocalTimelineEventRendererConfig(
     val currentUserId: UserId?,
     /** Timeline text multiplier, for renderers that resolve `sp` themselves instead of following Compose's density. */
     val fontScale: Float,
+    /** How photos and videos sent together are shown. */
+    val photoGroupDisplay: PhotoGroupDisplay = PhotoGroupDisplay.Auto,
 )

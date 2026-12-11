@@ -7,6 +7,8 @@
 
 package io.element.android.features.messages.impl.timeline.components.event
 
+import io.element.android.libraries.preferences.api.store.PhotoGroupDisplay
+import io.element.android.features.messages.impl.timeline.LocalTimelineEventRendererConfig
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,6 +55,8 @@ import io.element.android.libraries.ui.utils.time.formatShort
 
 // Telegram albums hold up to 10 items: show them all, like Telegram does.
 private const val MAX_TILES = 10
+// A collapsed group shows this many tiles, the last one with how many more there are.
+private const val COLLAPSED_TILES = 4
 private val GRID_SPACING = 2.dp
 private val GROUP_CORNER_RADIUS = 6.dp
 
@@ -73,6 +77,16 @@ fun TimelineItemGalleryView(
     modifier: Modifier = Modifier,
 ) {
     val totalItems = content.items.size
+    val display = LocalTimelineEventRendererConfig.current.photoGroupDisplay
+    val isCollapsed = totalItems > COLLAPSED_TILES && when (display) {
+        PhotoGroupDisplay.Auto -> totalItems > MAX_TILES
+        PhotoGroupDisplay.Gallery -> false
+        PhotoGroupDisplay.Collapsed -> true
+    }
+    if (isCollapsed) {
+        CollapsedGalleryView(eventId, content, onGalleryItemClick, onLongClick, modifier)
+        return
+    }
     val shownItems = minOf(totalItems, MAX_TILES)
     val overflowCount = totalItems - shownItems
     val rows = remember(shownItems) { galleryRows(shownItems) }
@@ -102,6 +116,51 @@ fun TimelineItemGalleryView(
                         onLongClick = onLongClick,
                         modifier = Modifier
                             .weight(aspectRatios[indexInRow])
+                            .fillMaxHeight(),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Many photos sent together, collapsed like WhatsApp does: the first four as squares, the fourth with how many more
+ * there are, which opens them all.
+ */
+@Composable
+private fun CollapsedGalleryView(
+    eventId: EventId?,
+    content: TimelineItemGalleryContent,
+    onGalleryItemClick: (Int) -> Unit,
+    onLongClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val remaining = content.items.size - (COLLAPSED_TILES - 1)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(GROUP_CORNER_RADIUS)),
+        verticalArrangement = Arrangement.spacedBy(GRID_SPACING),
+    ) {
+        listOf(listOf(0, 1), listOf(2, 3)).forEach { row ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(2f),
+                horizontalArrangement = Arrangement.spacedBy(GRID_SPACING),
+            ) {
+                row.forEach { itemIndex ->
+                    val isLast = itemIndex == COLLAPSED_TILES - 1
+                    GalleryItemCell(
+                        eventId = eventId,
+                        item = content.items[itemIndex],
+                        isLast = isLast,
+                        remainingCount = if (isLast) remaining else 0,
+                        onClick = { onGalleryItemClick(itemIndex) },
+                        onLongClick = onLongClick,
+                        modifier = Modifier
+                            .weight(1f)
                             .fillMaxHeight(),
                     )
                 }

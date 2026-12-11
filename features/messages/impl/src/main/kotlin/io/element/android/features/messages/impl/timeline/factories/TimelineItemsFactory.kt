@@ -8,6 +8,7 @@
 
 package io.element.android.features.messages.impl.timeline.factories
 
+import io.element.android.features.messages.impl.timeline.groups.AlbumRules
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -37,7 +38,7 @@ import kotlinx.coroutines.withContext
 
 @AssistedInject
 class TimelineItemsFactory(
-    @Assisted config: TimelineItemsFactoryConfig,
+    @Assisted private val config: TimelineItemsFactoryConfig,
     eventItemFactoryCreator: TimelineItemEventFactory.Creator,
     private val dispatchers: CoroutineDispatchers,
     private val virtualItemFactory: TimelineItemVirtualFactory,
@@ -88,7 +89,9 @@ class TimelineItemsFactory(
                 newTimelineItemStates.add(cacheItem)
             }
         }
-        val result = timelineItemGrouper.group(newTimelineItemStates.withoutCallStartedNotices().withAlbumsMerged())
+        val result = timelineItemGrouper.group(newTimelineItemStates.withoutCallStartedNotices().withAlbumsMerged(
+                if (config.isWhatsApp) AlbumRules.WhatsApp else AlbumRules.Telegram
+            ))
             .withoutReadMarkerAtTheBottom()
             .withVirtualItemIdsBasedOnContent()
             .toImmutableList()

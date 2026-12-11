@@ -8,6 +8,7 @@
 
 package io.element.android.features.messages.impl.timeline
 
+import io.element.android.libraries.preferences.api.store.PhotoGroupDisplay
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -134,6 +135,8 @@ class TimelinePresenter(
         config = TimelineItemsFactoryConfig(
             computeReadReceipts = true,
             computeReactions = true,
+            // Portals are created by their bridge's bot.
+            isWhatsApp = room.info().creators.any { it.value.startsWith("@whatsappbot:") },
         )
     )
     private var timelineItems by mutableStateOf<ImmutableList<TimelineItem>>(persistentListOf())
@@ -201,6 +204,7 @@ class TimelinePresenter(
         val timelineFontScale by remember {
             appPreferencesStore.getMessageTextSizeFlow().map { MessageTextSize.scaleOf(it) }
         }.collectAsState(initial = 1f)
+        val photoGroupDisplay by remember { appPreferencesStore.getPhotoGroupDisplayFlow() }.collectAsState(PhotoGroupDisplay.Auto)
 
         val areTimelineAnimationsEnabled by remember { featureFlagService.isFeatureEnabledFlow(FeatureFlags.TimelineAnimations) }.collectAsState(false)
 
@@ -538,6 +542,7 @@ class TimelinePresenter(
             selectionState = selectionState.value,
             useNewTimelineEventRenderer = useNewTimelineEventRenderer,
             timelineFontScale = timelineFontScale,
+            photoGroupDisplay = photoGroupDisplay,
             areTimelineAnimationsEnabled = areTimelineAnimationsEnabled,
             eventSink = ::handleEvent,
         )

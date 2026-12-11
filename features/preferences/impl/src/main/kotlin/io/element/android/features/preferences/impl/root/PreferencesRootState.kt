@@ -25,6 +25,7 @@ data class PreferencesRootState(
     val myUser: MatrixUser,
     val theme: ThemeOption,
     val messageTextSize: Int,
+    val photoGroups: PhotoGroupOption = PhotoGroupOption.Auto,
     val preferencesAccountState: PreferencesAccountState,
     val availableThemeOptions: ImmutableList<ThemeOption>,
     val userStatusState: UserStatusState?,

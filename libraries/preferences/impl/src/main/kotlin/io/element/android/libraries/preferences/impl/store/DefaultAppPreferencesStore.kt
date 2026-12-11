@@ -23,6 +23,7 @@ import io.element.android.libraries.matrix.api.tracing.TraceLogPack
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import io.element.android.libraries.preferences.api.store.MessageTextSize
 import io.element.android.libraries.preferences.api.store.NotificationSound
+import io.element.android.libraries.preferences.api.store.PhotoGroupDisplay
 import io.element.android.libraries.preferences.api.store.NotificationSound.Companion.toStored
 import io.element.android.libraries.preferences.api.store.NotificationSoundChannelConfig
 import io.element.android.libraries.preferences.api.store.PreferenceDataStoreFactory
@@ -34,6 +35,7 @@ private val developerModeKey = booleanPreferencesKey("developerMode")
 private val customElementCallBaseUrlKey = stringPreferencesKey("elementCallBaseUrl")
 private val themeKey = stringPreferencesKey("theme")
 private val messageTextSizeKey = intPreferencesKey("messageTextSize")
+private val photoGroupDisplayKey = stringPreferencesKey("photoGroupDisplay")
 private val hideInviteAvatarsKey = booleanPreferencesKey("hideInviteAvatars")
 private val otherAccountsExpandedKey = booleanPreferencesKey("otherAccountsExpanded")
 private val timelineMediaPreviewValueKey = stringPreferencesKey("timelineMediaPreviewValue")
@@ -110,6 +112,18 @@ class DefaultAppPreferencesStore(
         return store.data.map { prefs ->
             // Coerce on read too, so a value written by another version still lands in a size we can render.
             prefs[messageTextSizeKey]?.coerceIn(MessageTextSize.range) ?: MessageTextSize.DEFAULT
+        }
+    }
+
+    override suspend fun setPhotoGroupDisplay(display: PhotoGroupDisplay) {
+        store.edit { prefs ->
+            prefs[photoGroupDisplayKey] = display.name
+        }
+    }
+
+    override fun getPhotoGroupDisplayFlow(): Flow<PhotoGroupDisplay> {
+        return store.data.map { prefs ->
+            PhotoGroupDisplay.entries.firstOrNull { it.name == prefs[photoGroupDisplayKey] } ?: PhotoGroupDisplay.Auto
         }
     }
 

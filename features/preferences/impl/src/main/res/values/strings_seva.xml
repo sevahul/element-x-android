@@ -9,4 +9,8 @@
     <string name="screen_settings_recover_whatsapp_media_running">%1$d files looked at · %2$d of %3$d recovered</string>
     <string name="screen_settings_recover_whatsapp_media_done">%1$d of %2$d recovered, from %3$d files. Tap to look in another folder</string>
     <string name="screen_settings_recover_whatsapp_media_failed">Didn\'t work: %1$s</string>
+    <string name="screen_settings_photo_groups">Photos sent together</string>
+    <string name="screen_settings_photo_groups_auto">Gallery up to 10, then collapsed</string>
+    <string name="screen_settings_photo_groups_gallery">Always a gallery</string>
+    <string name="screen_settings_photo_groups_collapsed">Always collapsed</string>
 </resources>

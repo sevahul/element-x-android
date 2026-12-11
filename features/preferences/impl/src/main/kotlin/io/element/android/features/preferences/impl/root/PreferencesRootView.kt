@@ -8,6 +8,7 @@
 
 package io.element.android.features.preferences.impl.root
 
+import kotlinx.collections.immutable.toImmutableList
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -247,6 +248,14 @@ private fun AppSettingsSection(
             onSelectOption = { themeOption ->
                 state.eventSink(PreferencesRootEvent.SetTheme(themeOption))
             }
+        )
+        PreferenceDropdown(
+            icon = CompoundIcons.Image(),
+            dropDownIcon = CompoundIcons.ChevronUpDown(),
+            title = stringResource(id = R.string.screen_settings_photo_groups),
+            selectedOption = state.photoGroups,
+            options = PhotoGroupOption.entries.toImmutableList(),
+            onSelectOption = { state.eventSink(PreferencesRootEvent.SetPhotoGroups(it)) },
         )
         ListItem(
             content = { Text(stringResource(id = R.string.screen_settings_message_text_size_title)) },

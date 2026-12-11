@@ -16,6 +16,7 @@ import io.element.android.libraries.preferences.api.store.MessageTextSize
 import io.element.android.libraries.preferences.api.store.NotificationSound
 import io.element.android.libraries.preferences.api.store.NotificationSoundChannelConfig
 import kotlinx.coroutines.flow.Flow
+import io.element.android.libraries.preferences.api.store.PhotoGroupDisplay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
@@ -195,4 +196,12 @@ class InMemoryAppPreferencesStore(
     override suspend fun reset() {
         // No op
     }
+
+    private val photoGroupDisplay = MutableStateFlow(PhotoGroupDisplay.Auto)
+
+    override suspend fun setPhotoGroupDisplay(display: PhotoGroupDisplay) {
+        photoGroupDisplay.value = display
+    }
+
+    override fun getPhotoGroupDisplayFlow(): Flow<PhotoGroupDisplay> = photoGroupDisplay
 }

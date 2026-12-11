@@ -214,11 +214,13 @@ fun TimelineView(
             state.useNewTimelineEventRenderer,
             state.timelineRoomInfo.currentUserId,
             state.timelineFontScale,
+            state.photoGroupDisplay,
         ) {
             ComposeLocalTimelineEventRendererConfig(
                 isComposeRendererEnabled = state.useNewTimelineEventRenderer,
                 currentUserId = state.timelineRoomInfo.currentUserId,
                 fontScale = state.timelineFontScale,
+                photoGroupDisplay = state.photoGroupDisplay,
             )
         }
         // Must be a composition scope, see [animateTimelineItem]

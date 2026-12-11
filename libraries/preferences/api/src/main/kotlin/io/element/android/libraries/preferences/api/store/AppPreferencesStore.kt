@@ -157,5 +157,9 @@ interface AppPreferencesStore {
     suspend fun getNotificationSoundChannelConfig(): NotificationSoundChannelConfig
 
     /** Erases every app preference, so they all fall back to their defaults. */
+    suspend fun setPhotoGroupDisplay(display: PhotoGroupDisplay)
+
+    fun getPhotoGroupDisplayFlow(): Flow<PhotoGroupDisplay>
+
     suspend fun reset()
 }

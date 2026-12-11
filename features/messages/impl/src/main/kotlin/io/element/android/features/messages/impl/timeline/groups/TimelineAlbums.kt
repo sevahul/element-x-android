@@ -20,11 +20,19 @@ import io.element.android.libraries.core.mimetype.MimeTypes.isMimeTypeAnimatedIm
 import io.element.android.libraries.htmlrenderer.api.DocumentNode
 import kotlinx.collections.immutable.toImmutableList
 
-/** Photos sent this close to each other are taken to be one album, as a client sends an album's items one after another. */
-private const val MAX_ALBUM_GAP_MILLIS = 3_000L
+/**
+ * Which photos and videos make one album.
+ *
+ * @param maxGapMillis photos sent this close to each other are taken to be one album.
+ * @param maxSize the most items of one album.
+ */
+enum class AlbumRules(val maxGapMillis: Long, val maxSize: Int) {
+    /** A client sends an album's items one after another; Telegram's albums hold up to 10 items. */
+    Telegram(maxGapMillis = 3_000L, maxSize = 10),
 
-/** Telegram's albums hold up to 10 items. */
-private const val MAX_ALBUM_SIZE = 10
+    /** WhatsApp groups the photos someone sends one after another, however many. */
+    WhatsApp(maxGapMillis = 60_000L, maxSize = 100),
+}
 
 /**
  * Shows photos and videos that one sender sent together, as separate events, as one gallery, like Telegram's albums.
@@ -41,7 +49,7 @@ internal fun List<TimelineItem>.withoutCallStartedNotices(): List<TimelineItem> 
     content is TimelineItemNoticeContent && BridgedCall.isCallStartedNotice(content.body)
 }
 
-internal fun List<TimelineItem>.withAlbumsMerged(): List<TimelineItem> {
+internal fun List<TimelineItem>.withAlbumsMerged(rules: AlbumRules = AlbumRules.Telegram): List<TimelineItem> {
     val result = ArrayList<TimelineItem>(size)
     // The album being collected, from the most recent item.
     val album = ArrayList<TimelineItem.Event>()
@@ -64,9 +72,9 @@ internal fun List<TimelineItem>.withAlbumsMerged(): List<TimelineItem> {
         }
         val previous = album.lastOrNull()
         val fitsAlbum = previous != null &&
-            album.size < MAX_ALBUM_SIZE &&
+            album.size < rules.maxSize &&
             previous.senderId == event.senderId &&
-            previous.sentTimeMillis - event.sentTimeMillis in 0..MAX_ALBUM_GAP_MILLIS &&
+            previous.sentTimeMillis - event.sentTimeMillis in 0..rules.maxGapMillis &&
             // An album has a single caption.
             (event.caption() == null || album.none { it.caption() != null })
         if (!fitsAlbum) flush()

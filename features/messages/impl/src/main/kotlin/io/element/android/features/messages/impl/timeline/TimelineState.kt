@@ -8,6 +8,7 @@
 
 package io.element.android.features.messages.impl.timeline
 
+import io.element.android.libraries.preferences.api.store.PhotoGroupDisplay
 import androidx.compose.runtime.Immutable
 import io.element.android.features.messages.impl.crypto.sendfailure.resolve.ResolveVerifiedUserSendFailureState
 import io.element.android.features.messages.impl.timeline.components.MessageShieldData
@@ -45,6 +46,7 @@ data class TimelineState(
     val useNewTimelineEventRenderer: Boolean,
     // Multiplier applied to the timeline text. 1f is the regular app size.
     val timelineFontScale: Float,
+    val photoGroupDisplay: PhotoGroupDisplay = PhotoGroupDisplay.Auto,
     val areTimelineAnimationsEnabled: Boolean,
     val eventSink: (TimelineEvent) -> Unit,
 ) {

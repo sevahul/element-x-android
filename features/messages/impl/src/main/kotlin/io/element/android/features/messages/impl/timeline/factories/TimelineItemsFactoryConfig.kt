@@ -16,4 +16,6 @@ package io.element.android.features.messages.impl.timeline.factories
 data class TimelineItemsFactoryConfig(
     val computeReadReceipts: Boolean,
     val computeReactions: Boolean,
+    // WhatsApp groups photos sent one after another, not only albums: so does the timeline.
+    val isWhatsApp: Boolean = false,
 )

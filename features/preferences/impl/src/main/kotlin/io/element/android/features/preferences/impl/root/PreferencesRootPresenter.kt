@@ -8,6 +8,7 @@
 
 package io.element.android.features.preferences.impl.root
 
+import io.element.android.libraries.preferences.api.store.PhotoGroupDisplay
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -77,6 +78,7 @@ class PreferencesRootPresenter(
         val coroutineScope = rememberCoroutineScope()
         val matrixUser = matrixClient.userProfile.collectAsState()
         val whatsAppMediaRecoveryState by whatsAppMediaRecovery.stateFlow.collectAsState()
+        val photoGroups by remember { appPreferencesStore.getPhotoGroupDisplayFlow() }.collectAsState(PhotoGroupDisplay.Auto)
         LaunchedEffect(Unit) {
             // Force a refresh of the profile
             matrixClient.getUserProfile()
@@ -148,6 +150,9 @@ class PreferencesRootPresenter(
         fun handleEvent(event: PreferencesRootEvent) {
             when (event) {
                 is PreferencesRootEvent.RecoverWhatsAppMedia -> whatsAppMediaRecovery.start(event.folder)
+                is PreferencesRootEvent.SetPhotoGroups -> sessionCoroutineScope.launch {
+                    appPreferencesStore.setPhotoGroupDisplay(event.option.display)
+                }
                 is PreferencesRootEvent.OnVersionInfoClick -> {
                     showDeveloperSettingsProvider.unlockDeveloperSettings(coroutineScope)
                 }
@@ -171,6 +176,7 @@ class PreferencesRootPresenter(
             preferencesAccountState = preferencesAccountState,
             theme = themeOption,
             messageTextSize = messageTextSize,
+            photoGroups = PhotoGroupOption.of(photoGroups),
             availableThemeOptions = availableThemeOptions,
             version = remember { versionFormatter.get() },
             isMultiAccountEnabled = isMultiAccountEnabled,
