@@ -524,7 +524,8 @@ private data class EndButtonParams(
 
 /**
  * The record button's gestures, like Telegram's: a tap switches voice/video, holding records, sliding left cancels
- * as soon as the finger is far enough, and sliding up locks the recording when [onLock] is set.
+ * as soon as the finger is far enough, and sliding up locks the recording when [onLock] is set. Letting go within the
+ * first second cancels too.
  */
 private class HoldToRecord(
     val onTap: () -> Unit,
@@ -533,6 +534,8 @@ private class HoldToRecord(
     val onDrag: (x: Float, y: Float) -> Unit = { _, _ -> },
     val onLock: (() -> Unit)? = null,
 )
+
+private const val MIN_RECORDING_MILLIS = 1_000L
 
 @Composable
 private fun Modifier.holdToRecord(handler: HoldToRecord?): Modifier {
@@ -559,6 +562,7 @@ private fun Modifier.holdToRecord(handler: HoldToRecord?): Modifier {
                 return@awaitEachGesture
             }
             gestureHandler.onHoldStart()
+            val holdStart = System.currentTimeMillis()
             // Cancelling or locking ends the gesture's part: the rest of it, until the finger is lifted, is ignored.
             var isDone = false
             while (true) {
@@ -582,7 +586,9 @@ private fun Modifier.holdToRecord(handler: HoldToRecord?): Modifier {
                 }
                 if (event.changes.none { it.pressed }) break
             }
-            if (!isDone) gestureHandler.onHoldEnd(false)
+            // Like WhatsApp, a recording let go of within its first second is dropped, not sent: it's a tap that went on a
+            // bit too long, which would otherwise send a blank voice message.
+            if (!isDone) gestureHandler.onHoldEnd(System.currentTimeMillis() - holdStart < MIN_RECORDING_MILLIS)
         }
     }
 }
