@@ -32,6 +32,7 @@ import io.element.android.libraries.architecture.Presenter
 import io.element.android.libraries.core.uri.ensureProtocol
 import io.element.android.libraries.matrix.api.accountprovider.AccountProvider
 import io.element.android.libraries.matrix.api.accountprovider.matrixOrgAccountProvider
+import io.element.android.libraries.matrix.api.accountprovider.telematAccountProvider
 import io.element.android.libraries.matrix.api.core.MatrixPatterns
 import io.element.android.libraries.preferences.api.store.AppPreferencesStore
 import kotlinx.coroutines.flow.map
@@ -66,10 +67,10 @@ class ConfirmAccountProviderPresenter(
         }.collectAsState(emptyList())
 
         // The account providers offered for autocomplete: previously-used ones first, then the
-        // enterprise/MDM-configured allow-list, then matrix.org (always available, even before any sign-in).
+        // enterprise/MDM-configured allow-list, then Telemat and matrix.org (always available, even before any sign-in).
         // Everything is rendered without the https:// scheme (added back at connection time).
         val autocompleteCandidates = remember(homeserverHistory) {
-            (homeserverHistory + enterpriseService.accountProviderAllowList() + matrixOrgAccountProvider)
+            (homeserverHistory + enterpriseService.accountProviderAllowList() + telematAccountProvider + matrixOrgAccountProvider)
                 .map { it.friendlyServerName() }
                 .distinct()
         }

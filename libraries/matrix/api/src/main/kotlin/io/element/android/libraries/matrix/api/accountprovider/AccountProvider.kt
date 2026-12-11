@@ -71,3 +71,11 @@ sealed interface AccountProvider {
 val matrixOrgAccountProvider = AccountProvider.Generic(
     serverName = "matrix.org",
 )
+
+/**
+ * Telemat's homeserver: `telemat.app` points clients at its client API (matrix.telemat.app) through its well-known file,
+ * while accounts keep the server name sevahul.com.
+ */
+val telematAccountProvider = AccountProvider.Generic(
+    serverName = "telemat.app",
+)

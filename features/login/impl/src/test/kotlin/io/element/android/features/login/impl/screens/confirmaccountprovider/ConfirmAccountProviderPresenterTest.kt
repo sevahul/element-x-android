@@ -57,7 +57,7 @@ class ConfirmAccountProviderPresenterTest {
             val initialState = awaitItem()
             assertThat(initialState.isAccountCreation).isFalse()
             assertThat(initialState.submitEnabled).isTrue()
-            assertThat(initialState.accountProviderInput.text.toString()).isEqualTo("matrix.org")
+            assertThat(initialState.accountProviderInput.text.toString()).isEqualTo("telemat.app")
             assertThat(initialState.loginModeState.loginMode).isEqualTo(AsyncData.Uninitialized)
         }
     }
