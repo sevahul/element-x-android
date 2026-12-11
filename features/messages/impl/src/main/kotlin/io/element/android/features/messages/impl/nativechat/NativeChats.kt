@@ -21,8 +21,10 @@ private val TELEGRAM_USER = Regex("^@telegram_(\\d+):")
 private val WHATSAPP_PHONE_USER = Regex("^@whatsapp_(\\d+):")
 private val WHATSAPP_USER = Regex("^@whatsapp_")
 
-// The WhatsApp bridge puts the number in the topic of private chats: "WhatsApp private chat · +4312345678".
-private val WHATSAPP_TOPIC_PHONE = Regex("· \\+(\\d+)")
+// The bridges put the number in the topic of private chats: "WhatsApp private chat · +4312345678", and the
+// Telegram one the username too: "Telegram private chat · @username · +4312345678".
+private val TOPIC_PHONE = Regex("· \\+(\\d+)")
+private val TOPIC_USERNAME = Regex("· @(\\w+)")
 
 /** Whether a room with these members is bridged from Telegram or WhatsApp, which its call buttons open. */
 fun isNativeChat(members: List<String>): Boolean = members.any { TELEGRAM_USER.containsMatchIn(it) || WHATSAPP_USER.containsMatchIn(it) }
@@ -51,11 +53,19 @@ class NativeChats(
         val bridgedUsers = members.filter { TELEGRAM_USER.containsMatchIn(it) || WHATSAPP_USER.containsMatchIn(it) }
         val other = bridgedUsers.singleOrNull()?.takeIf { room.isDirect || members.size <= 3 }
         val intent = when {
-            other != null && TELEGRAM_USER.containsMatchIn(other) ->
-                viewIntent("tg://openmessage?user_id=${TELEGRAM_USER.find(other)!!.groupValues[1]}")
+            other != null && TELEGRAM_USER.containsMatchIn(other) -> {
+                // Telegram opens a chat by username or phone number reliably, by user ID only when it has the user at hand.
+                val username = room.topic?.let { TOPIC_USERNAME.find(it)?.groupValues?.get(1) }
+                val phone = room.topic?.let { TOPIC_PHONE.find(it)?.groupValues?.get(1) }
+                when {
+                    username != null -> viewIntent("tg://resolve?domain=$username")
+                    phone != null -> viewIntent("tg://resolve?phone=$phone")
+                    else -> viewIntent("tg://openmessage?user_id=${TELEGRAM_USER.find(other)!!.groupValues[1]}")
+                }
+            }
             other != null && WHATSAPP_USER.containsMatchIn(other) -> {
                 val phone = WHATSAPP_PHONE_USER.find(other)?.groupValues?.get(1)
-                    ?: room.topic?.let { WHATSAPP_TOPIC_PHONE.find(it)?.groupValues?.get(1) }
+                    ?: room.topic?.let { TOPIC_PHONE.find(it)?.groupValues?.get(1) }
                 phone?.let { viewIntent("https://wa.me/$it") } ?: launchIntent(WHATSAPP_PACKAGES)
             }
             members.any { TELEGRAM_USER.containsMatchIn(it) } -> launchIntent(TELEGRAM_PACKAGES)
