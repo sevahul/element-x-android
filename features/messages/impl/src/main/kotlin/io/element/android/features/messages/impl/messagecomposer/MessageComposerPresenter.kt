@@ -121,6 +121,8 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.element.android.libraries.matrix.api.MatrixClient
+import io.element.android.libraries.ui.strings.CommonStrings
 import timber.log.Timber
 
 @Suppress("LargeClass")
@@ -159,6 +161,7 @@ class MessageComposerPresenter(
     emojiPickerPresenterFactory: EmojiPickerPresenter.Factory,
     getRecentEmojis: GetRecentEmojis,
     private val addRecentEmoji: AddRecentEmoji,
+    private val matrixClient: MatrixClient,
 ) : Presenter<MessageComposerState> {
     @AssistedFactory
     interface Factory {
@@ -196,6 +199,19 @@ class MessageComposerPresenter(
             richTextEditorState.isReadyToProcessActions = true
         }
         val markdownTextEditorState = rememberMarkdownTextEditorState(initialText = null, initialFocus = false)
+
+        val scheduledMessagesService = matrixClient.scheduledMessagesService
+        val allScheduledMessages by scheduledMessagesService.messages.collectAsState()
+        val scheduledMessages = remember(allScheduledMessages) {
+            allScheduledMessages.filter { it.roomId == room.roomId }.toImmutableList()
+        }
+        LaunchedEffect(Unit) { scheduledMessagesService.refresh() }
+        // Sent ones leave the list once their time has come.
+        LaunchedEffect(scheduledMessages) {
+            val next = scheduledMessages.firstOrNull() ?: return@LaunchedEffect
+            delay((next.sendAtMillis - System.currentTimeMillis() + 2_000L).coerceIn(1_000L, 60 * 60 * 1000L))
+            scheduledMessagesService.refresh()
+        }
 
         val cameraPermissionState = cameraPermissionPresenter.present()
 
@@ -303,6 +319,15 @@ class MessageComposerPresenter(
                     } else {
                         messageComposerContext.composerMode = MessageComposerMode.Normal
                     }
+                }
+                is MessageComposerEvent.ScheduleMessage -> {
+                    sessionCoroutineScope.scheduleMessage(event.sendAtMillis, markdownTextEditorState, richTextEditorState)
+                }
+                is MessageComposerEvent.CancelScheduledMessage -> sessionCoroutineScope.launch {
+                    scheduledMessagesService.cancel(event.delayId).onFailure { Timber.e(it, "Failed to cancel a scheduled message") }
+                }
+                is MessageComposerEvent.SendScheduledMessageNow -> sessionCoroutineScope.launch {
+                    scheduledMessagesService.sendNow(event.delayId).onFailure { Timber.e(it, "Failed to send a scheduled message") }
                 }
                 is MessageComposerEvent.SendMessage -> {
                     sessionCoroutineScope.sendMessage(
@@ -522,6 +547,7 @@ class MessageComposerPresenter(
             resolveMentionDisplay = resolveMentionDisplay,
             resolveAtRoomMentionDisplay = resolveAtRoomMentionDisplay,
             slashCommandAction = slashCommandAction.value,
+            scheduledMessages = scheduledMessages,
             eventSink = ::handleEvent,
         )
     }
@@ -574,6 +600,24 @@ class MessageComposerPresenter(
             }
                 .collect()
         }
+    }
+
+    /** Scheduled messages are plain text or HTML messages: a reply, thread or slash command is sent as its text. */
+    private fun CoroutineScope.scheduleMessage(
+        sendAtMillis: Long,
+        markdownTextEditorState: MarkdownTextEditorState,
+        richTextEditorState: RichTextEditorState,
+    ) = launch {
+        val message = currentComposerMessage(markdownTextEditorState, richTextEditorState, withMentions = false)
+        if (message.markdown.isBlank()) return@launch
+        matrixClient.scheduledMessagesService.schedule(room.roomId, message.markdown, message.html, sendAtMillis)
+            .onSuccess {
+                resetComposer(markdownTextEditorState, richTextEditorState, fromEdit = false)
+            }
+            .onFailure { cause ->
+                Timber.e(cause, "Failed to schedule a message")
+                snackbarDispatcher.post(SnackbarMessage(CommonStrings.error_unknown))
+            }
     }
 
     private fun CoroutineScope.sendMessage(

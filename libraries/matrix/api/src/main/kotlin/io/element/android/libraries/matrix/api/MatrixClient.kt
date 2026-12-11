@@ -53,6 +53,7 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import io.element.android.libraries.matrix.api.scheduled.ScheduledMessagesService
 import java.util.Optional
 
 /**
@@ -119,6 +120,9 @@ interface MatrixClient {
 
     /** Searches messages in the local index; only usable when [isMessageSearchAvailable] is `true`. */
     val messageSearchService: MessageSearchService
+
+    /** The messages the user scheduled, which the homeserver sends later. */
+    val scheduledMessagesService: ScheduledMessagesService
 
     /** Reads and writes the account settings controlling whether media previews and avatars are shown. */
     val mediaPreviewService: MediaPreviewService

@@ -74,6 +74,8 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import java.io.File
+import io.element.android.libraries.matrix.api.scheduled.ScheduledMessagesService
+import io.element.android.libraries.matrix.test.scheduled.FakeScheduledMessagesService
 import java.util.Optional
 
 class FakeMatrixClient(
@@ -98,6 +100,7 @@ class FakeMatrixClient(
     override val roomDirectoryService: RoomDirectoryService = FakeRoomDirectoryService(),
     override val isMessageSearchAvailable: Boolean = false,
     override val messageSearchService: MessageSearchService = FakeMessageSearchService(),
+    override val scheduledMessagesService: ScheduledMessagesService = FakeScheduledMessagesService(),
     override val mediaPreviewService: MediaPreviewService = FakeMediaPreviewService(),
     override val roomMembershipObserver: RoomMembershipObserver = RoomMembershipObserver(),
     private val homeserverCapabilitiesProvider: FakeHomeserverCapabilitiesProvider = FakeHomeserverCapabilitiesProvider(),

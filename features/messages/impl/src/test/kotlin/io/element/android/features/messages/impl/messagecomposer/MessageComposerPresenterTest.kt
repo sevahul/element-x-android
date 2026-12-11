@@ -133,6 +133,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Rule
 import org.junit.Test
 import uniffi.wysiwyg_composer.MentionsState
+import io.element.android.libraries.matrix.test.FakeMatrixClient
 import java.io.File
 
 class MessageComposerPresenterTest : RobolectricTest() {
@@ -749,6 +750,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
         val presenter = createPresenter(
             isRichTextEditorEnabled = false,
             addRecentEmoji = { addRecentEmojiLambda(it) },
+            matrixClient = FakeMatrixClient(),
         )
         presenter.test {
             val initialState = awaitFirstItem()
@@ -1811,6 +1813,7 @@ class MessageComposerPresenterTest : RobolectricTest() {
         emojiPickerPresenterFactory = fakeEmojiPickerPresenterFactory(emojiPickerPresenter),
         getRecentEmojis = EmptyGetRecentEmojis,
         addRecentEmoji = addRecentEmoji,
+        matrixClient = FakeMatrixClient(),
     ).apply {
         isTesting = true
         showTextFormatting = isRichTextEditorEnabled

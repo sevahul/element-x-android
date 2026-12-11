@@ -74,6 +74,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Rule
+import io.element.android.libraries.matrix.test.FakeMatrixClient
 import org.junit.Test
 
 class MessageComposerPresenterSlashCommandTest {
@@ -330,6 +331,7 @@ class MessageComposerPresenterSlashCommandTest {
         emojiPickerPresenterFactory = fakeEmojiPickerPresenterFactory(),
         getRecentEmojis = EmptyGetRecentEmojis,
         addRecentEmoji = { Result.success(Unit) },
+        matrixClient = FakeMatrixClient(),
     ).apply {
         isTesting = true
         showTextFormatting = isRichTextEditorEnabled

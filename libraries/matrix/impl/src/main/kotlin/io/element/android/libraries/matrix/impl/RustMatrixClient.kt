@@ -155,6 +155,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
 import org.matrix.rustcomponents.sdk.CreateRoomParameters as RustCreateRoomParameters
 import org.matrix.rustcomponents.sdk.RoomPreset as RustRoomPreset
+import io.element.android.libraries.matrix.impl.scheduled.RustScheduledMessagesService
 import org.matrix.rustcomponents.sdk.SyncService as ClientSyncService
 
 // Same value as AVATAR_THUMBNAIL_SIZE_IN_PIXEL in the matrixmedia module
@@ -232,6 +233,11 @@ class RustMatrixClient(
     )
 
     override val messageSearchService = RustMessageSearchService(
+        client = innerClient,
+        sessionDispatcher = sessionDispatcher,
+    )
+
+    override val scheduledMessagesService = RustScheduledMessagesService(
         client = innerClient,
         sessionDispatcher = sessionDispatcher,
     )

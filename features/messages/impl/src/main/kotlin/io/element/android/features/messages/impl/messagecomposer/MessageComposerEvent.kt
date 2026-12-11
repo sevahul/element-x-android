@@ -18,6 +18,10 @@ import java.io.File
 sealed interface MessageComposerEvent {
     data object ToggleFullScreenState : MessageComposerEvent
     data object SendMessage : MessageComposerEvent
+    /** Has the homeserver send the composed text at [sendAtMillis], like Telegram's scheduled messages. */
+    data class ScheduleMessage(val sendAtMillis: Long) : MessageComposerEvent
+    data class CancelScheduledMessage(val delayId: String) : MessageComposerEvent
+    data class SendScheduledMessageNow(val delayId: String) : MessageComposerEvent
     data class SendUri(val uri: Uri) : MessageComposerEvent
     data object CloseSpecialMode : MessageComposerEvent
     data class SetMode(val composerMode: MessageComposerMode) : MessageComposerEvent

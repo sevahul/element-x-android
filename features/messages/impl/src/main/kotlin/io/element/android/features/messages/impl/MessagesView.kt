@@ -155,6 +155,7 @@ import io.element.android.wysiwyg.link.Link
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableSet
+import io.element.android.features.messages.impl.messagecomposer.ScheduledMessagesBar
 import timber.log.Timber
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -789,6 +790,12 @@ private fun MessagesViewComposerBottomSheetContents(
                 if (verificationViolation != null) {
                     DisabledComposerView(modifier = Modifier.fillMaxWidth())
                 } else {
+                    ScheduledMessagesBar(
+                        messages = state.composerState.scheduledMessages,
+                        onSendNow = { state.composerState.eventSink(MessageComposerEvent.SendScheduledMessageNow(it)) },
+                        onCancel = { state.composerState.eventSink(MessageComposerEvent.CancelScheduledMessage(it)) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     MessageComposerView(
                         state = state.composerState,
                         voiceMessageState = state.voiceMessageComposerState,

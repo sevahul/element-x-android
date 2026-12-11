@@ -47,6 +47,7 @@ import io.element.android.libraries.textcomposer.model.VoiceMessageRecorderEvent
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -92,6 +93,17 @@ internal fun MessageComposerView(
 
     fun onTyping(typing: Boolean) {
         state.eventSink(MessageComposerEvent.TypingNotice(typing))
+    }
+
+    var showScheduleSheet by rememberSaveable { mutableStateOf(false) }
+    if (showScheduleSheet) {
+        ScheduleMessageSheet(
+            onSchedule = { sendAt ->
+                showScheduleSheet = false
+                state.eventSink(MessageComposerEvent.ScheduleMessage(sendAt))
+            },
+            onDismiss = { showScheduleSheet = false },
+        )
     }
 
     val coroutineScope = rememberCoroutineScope()
@@ -144,6 +156,7 @@ internal fun MessageComposerView(
         onSelectRichContent = ::sendUri,
         onAddEmoji = onToggleEmojiPicker,
         onVideoNoteEvent = { event -> state.eventSink(MessageComposerEvent.VideoNote(event)) },
+        onScheduleMessage = { showScheduleSheet = true },
     )
 
     AsyncActionView(

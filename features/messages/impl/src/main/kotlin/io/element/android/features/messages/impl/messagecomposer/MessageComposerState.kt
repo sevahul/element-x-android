@@ -15,6 +15,8 @@ import io.element.android.libraries.textcomposer.mentions.ResolvedSuggestion
 import io.element.android.libraries.textcomposer.model.MessageComposerMode
 import io.element.android.libraries.textcomposer.model.TextEditorState
 import io.element.android.wysiwyg.display.TextDisplay
+import io.element.android.libraries.matrix.api.scheduled.ScheduledMessage
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.ImmutableList
 
 @Stable
@@ -40,6 +42,8 @@ data class MessageComposerState(
     val videoNoteDragY: Float = 0f,
     // A voice message is being recorded while the record button is held.
     val isVoiceHold: Boolean = false,
+    // The room's scheduled messages, soonest first.
+    val scheduledMessages: ImmutableList<ScheduledMessage> = persistentListOf(),
 )
 
 sealed interface ComposerEmojiPickerState {

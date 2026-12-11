@@ -113,6 +113,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.combinedClickable
 import uniffi.wysiwyg_composer.MenuAction
 
 /**
@@ -143,6 +144,7 @@ fun TextComposer(
     isInThreadTimeline: Boolean = false,
     onAddEmoji: (() -> Unit)? = null,
     onVideoNoteEvent: ((VideoNoteEvent) -> Unit)? = null,
+    onScheduleMessage: (() -> Unit)? = null,
 ) {
     // Like Telegram: a tap on the record button switches between voice and video messages, holding it records.
     var isVideoNoteMode by rememberSaveable { mutableStateOf(false) }
@@ -378,6 +380,8 @@ fun TextComposer(
                 endButtonClick = {
                     onSendMessage()
                 },
+                // Like Telegram: holding Send schedules the message.
+                endButtonLongClick = onScheduleMessage,
                 endButtonContent = @Composable {
                     SendButtonIcon(
                         canSendMessage = true,
@@ -413,6 +417,7 @@ fun TextComposer(
                         onSendMessage()
                     }
                 },
+                endButtonLongClick = onScheduleMessage?.let { schedule -> { if (canSendTextMessage) schedule() } },
                 endButtonContent = @Composable {
                     SendButtonIcon(
                         canSendMessage = canSendTextMessage,
@@ -514,6 +519,7 @@ private data class EndButtonParams(
     val endButtonClick: () -> Unit,
     val endButtonContent: @Composable () -> Unit,
     val holdToRecord: HoldToRecord? = null,
+    val endButtonLongClick: (() -> Unit)? = null,
 )
 
 /**
@@ -690,18 +696,39 @@ private fun StandardLayout(
             }
             // To avoid loosing keyboard focus, the IconButton has to be defined here and has to be always enabled.
             val endButtonContentDescription = stringResource(endButtonParams.endButtonContentDescriptionResId)
-            IconButton(
-                modifier = Modifier
-                    .padding(bottom = 5.dp, top = 5.dp, end = 6.dp, start = 6.dp)
-                    .size(48.dp)
-                    .holdToRecord(endButtonParams.holdToRecord)
-                    .clearAndSetSemantics {
-                        contentDescription = endButtonContentDescription
-                        onClick(null, null)
-                    },
-                onClick = endButtonParams.endButtonClick,
-                content = endButtonParams.endButtonContent,
-            )
+            val endButtonLongClick = endButtonParams.endButtonLongClick
+            if (endButtonLongClick != null) {
+                Box(
+                    modifier = Modifier
+                        .padding(bottom = 5.dp, top = 5.dp, end = 6.dp, start = 6.dp)
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .combinedClickable(
+                            onClick = endButtonParams.endButtonClick,
+                            onLongClick = endButtonLongClick,
+                        )
+                        .clearAndSetSemantics {
+                            contentDescription = endButtonContentDescription
+                            onClick(null, null)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    endButtonParams.endButtonContent()
+                }
+            } else {
+                IconButton(
+                    modifier = Modifier
+                        .padding(bottom = 5.dp, top = 5.dp, end = 6.dp, start = 6.dp)
+                        .size(48.dp)
+                        .holdToRecord(endButtonParams.holdToRecord)
+                        .clearAndSetSemantics {
+                            contentDescription = endButtonContentDescription
+                            onClick(null, null)
+                        },
+                    onClick = endButtonParams.endButtonClick,
+                    content = endButtonParams.endButtonContent,
+                )
+            }
         }
     }
 }
