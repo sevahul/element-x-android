@@ -220,6 +220,9 @@ class InboxDataSource(
         .flowOn(coroutineDispatchers.computation)
         .distinctUntilChanged()
 
+    /** Every room, in the room list's order: for the first chats of a tab before its own list has loaded. */
+    val allRoomsFlow: Flow<List<RoomSummary>> = allRoomList.summaries
+
     /** When the most recent message of any room was sent. */
     val lastMessageTimestampFlow: Flow<Long?> = allRoomList.summaries
         .map { rooms -> rooms.maxOfOrNull { it.latestEventTimestamp ?: 0L }?.takeIf { it > 0 } }

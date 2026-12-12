@@ -129,6 +129,9 @@ class RoomListDataSource(
         archivedRoomList.updateFilter(RoomListFilter.All(listOfNotNull(inboxFilter) + RoomListFilter.LowPriority))
     }
 
+    /** A room as a row of the list. */
+    fun toListSummary(room: RoomSummary): RoomListRoomSummary = roomListRoomSummaryFactory.create(room)
+
     fun launchIn(coroutineScope: CoroutineScope): Job = coroutineScope.launch {
         roomList
             .summaries

@@ -33,6 +33,7 @@ import io.element.android.features.home.impl.datasource.RoomListDataSource
 import io.element.android.features.home.impl.filters.RoomListFiltersState
 import io.element.android.features.home.impl.filters.into
 import io.element.android.features.home.impl.inbox.Inbox
+import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.features.home.impl.inbox.InboxState
 import io.element.android.features.home.impl.search.GlobalSearchState
 import io.element.android.features.home.impl.search.RoomListSearchEvent
@@ -73,7 +74,12 @@ import io.element.android.services.analyticsproviders.api.trackers.captureIntera
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
@@ -88,6 +94,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 private const val ARCHIVED_NAMES_SHOWN = 5
+
+// Enough chats to fill a screen.
+private const val INBOX_PAGE_SIZE = 15
 private val REFRESH_TIMEOUT = 15.seconds
 private const val MIN_REFRESH_MS = 1_000L
 private const val JUST_REFRESHED_MS = 2_500L
@@ -135,6 +144,8 @@ class RoomListPresenter(
         var isShowingArchive by rememberSaveable { mutableStateOf(false) }
         val inboxes by remember { inboxDataSource.inboxesFlow }.collectAsState(Inboxes.NONE)
         var selectedInboxKey by rememberSaveable { mutableStateOf(Inbox.All.key) }
+        // The inbox the list's filter was last set for: until the list has its rooms, it still has the previous one's.
+        var appliedInbox by remember { mutableStateOf<Inbox?>(null) }
         // Falls back to the default inbox when the selected one is gone, e.g. a bridge was removed.
         val selectedInbox = Inbox.fromKey(selectedInboxKey).takeIf { it in inboxes.filters } ?: Inbox.All
         val inboxFilter = inboxes.filters[selectedInbox]
@@ -272,7 +283,25 @@ class RoomListPresenter(
                 )
             }
             roomListDataSource.updateFilter(allFilters, pinFavorites = isPlainChatList && isPinFavoritesEnabled)
+            appliedInbox = selectedInbox
         }
+
+        // The first chats of the selected tab and of the tabs beside it, from every room: shown while a tab's own list
+        // loads, and next to the list while swiping between tabs, so a tab never shows another tab's chats or a blank.
+        val tabs = inboxes.summaries.map { it.inbox }
+        val tabIndex = tabs.indexOf((selectedInbox as? Inbox.Account)?.let { Inbox.Network(it.network) } ?: selectedInbox)
+        val pageInboxes = listOfNotNull(selectedInbox, tabs.getOrNull(tabIndex - 1), tabs.getOrNull(tabIndex + 1))
+            .takeIf { isPlainChatList && tabIndex >= 0 }
+            .orEmpty()
+        val pinFavorites = isPinFavoritesEnabled
+        val pages by produceState(emptyMap<Inbox, ImmutableList<RoomListRoomSummary>>(), pageInboxes, inboxes, pinFavorites) {
+            inboxDataSource.allRoomsFlow.collectLatest { rooms ->
+                value = withContext(Dispatchers.Default) {
+                    pageInboxes.associateWith { inbox -> inboxPage(rooms, inboxes.filters[inbox], pinFavorites) }
+                }
+            }
+        }
+        val inboxRoomIds = remember(inboxFilter) { (inboxFilter as? RoomListFilter.Identifiers)?.values?.toSet() }
 
         val canReportRoom by produceState(false) { value = client.canReportRoom() }
         val showUnreadCount by produceState(false) {
@@ -289,6 +318,8 @@ class RoomListPresenter(
             isRefreshing = isRefreshing,
             showArchivedChatsRow = isPlainChatList,
             showPinnedFavorites = isPlainChatList && isPinFavoritesEnabled,
+            isListOfInbox = { rooms -> appliedInbox == selectedInbox && (inboxRoomIds == null || rooms.all { it.roomId in inboxRoomIds }) },
+            inboxPage = pages[selectedInbox],
         )
 
         return RoomListState(
@@ -316,6 +347,7 @@ class RoomListPresenter(
                     selected = selectedInbox,
                     roomInboxes = inboxes.roomInboxes,
                     accounts = network?.let { inboxes.accounts[it] }.orEmpty().toImmutableList(),
+                    pages = pages.filterKeys { it != selectedInbox }.toImmutableMap(),
                 )
             },
             // Same per-room count as the SDK's total unread notifications, so it can be subtracted from it.
@@ -372,6 +404,8 @@ class RoomListPresenter(
         isRefreshing: Boolean,
         showArchivedChatsRow: Boolean,
         showPinnedFavorites: Boolean,
+        isListOfInbox: (List<RoomListRoomSummary>) -> Boolean,
+        inboxPage: ImmutableList<RoomListRoomSummary>?,
     ): RoomListContentState {
         val archivedChats = archivedRooms.takeIf { showArchivedChatsRow && it.isNotEmpty() }?.let { rooms ->
             val isUnread = { room: RoomSummary -> room.info.numUnreadMessages > 0 || room.info.isMarkedUnread }
@@ -387,15 +421,25 @@ class RoomListPresenter(
             roomListDataSource.roomSummariesFlow.collect { value = AsyncData.Success(it) }
         }
         val loadingState by roomListDataSource.loadingState.collectAsState()
+        val currentIsListOfInbox by rememberUpdatedState(isListOfInbox)
+        val currentInboxPage by rememberUpdatedState(inboxPage)
+        // While the list still has another inbox's rooms, the first chats of this one are shown in their place.
+        val summaries by remember {
+            derivedStateOf {
+                val rooms = roomSummaries.dataOrNull()
+                val page = currentInboxPage
+                if (!page.isNullOrEmpty() && (rooms == null || !currentIsListOfInbox(rooms))) page else rooms
+            }
+        }
         val showEmpty by remember {
             derivedStateOf {
                 // When every room is pinned, the main list is empty but the pinned rooms are still displayed.
-                (loadingState as? RoomList.LoadingState.Loaded)?.numberOfRooms == 0 && roomSummaries.dataOrNull().isNullOrEmpty()
+                (loadingState as? RoomList.LoadingState.Loaded)?.numberOfRooms == 0 && summaries.isNullOrEmpty()
             }
         }
         val showSkeleton by remember {
             derivedStateOf {
-                loadingState == RoomList.LoadingState.NotLoaded || roomSummaries is AsyncData.Loading
+                currentInboxPage.isNullOrEmpty() && (loadingState == RoomList.LoadingState.NotLoaded || roomSummaries is AsyncData.Loading)
             }
         }
         val seenRoomInvites by remember { seenInvitesStore.seenRoomIds() }.collectAsState(emptySet())
@@ -415,7 +459,7 @@ class RoomListPresenter(
                     showUnreadCount = showUnreadCount,
                     fullScreenIntentPermissionsState = fullScreenIntentPermissionsPresenter.present(),
                     batteryOptimizationState = batteryOptimizationPresenter.present(),
-                    summaries = roomSummaries.dataOrNull().orEmpty().toImmutableList(),
+                    summaries = summaries.orEmpty().toImmutableList(),
                     showAllActivity = showAllActivity,
                     seenRoomInvites = seenRoomInvites.toImmutableSet(),
                     archivedChats = archivedChats,
@@ -424,6 +468,14 @@ class RoomListPresenter(
                 )
             }
         }
+    }
+
+    /** The first chats of an inbox, like its list shows them: the archived ones left out, the favourites first when pinned. */
+    private fun inboxPage(rooms: List<RoomSummary>, filter: RoomListFilter?, pinFavorites: Boolean): ImmutableList<RoomListRoomSummary> {
+        val ids = (filter as? RoomListFilter.Identifiers)?.values?.toSet()
+        val inInbox = rooms.filter { (ids == null || it.roomId in ids) && !it.info.isLowPriority }
+        val ordered = if (pinFavorites) inInbox.sortedByDescending { it.info.isFavorite } else inInbox
+        return ordered.take(INBOX_PAGE_SIZE).map(roomListDataSource::toListSummary).toImmutableList()
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)

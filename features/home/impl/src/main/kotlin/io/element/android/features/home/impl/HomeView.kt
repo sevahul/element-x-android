@@ -10,6 +10,7 @@ package io.element.android.features.home.impl
 
 import io.element.android.features.home.impl.inbox.LocalRoomInboxes
 import io.element.android.features.home.impl.inbox.Inbox
+import io.element.android.features.home.impl.inbox.InboxSwipe
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -50,6 +51,7 @@ import io.element.android.features.home.impl.components.RoomListMenuAction
 import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.features.home.impl.roomlist.RoomListContextMenu
 import io.element.android.features.home.impl.roomlist.RoomListDeclineInviteMenu
+import io.element.android.features.home.impl.roomlist.RoomListContentState
 import io.element.android.features.home.impl.roomlist.RoomListEvent
 import io.element.android.features.home.impl.roomlist.RoomListState
 import io.element.android.features.home.impl.search.GlobalSearchEvent
@@ -342,22 +344,29 @@ private fun HomeScaffold(
                         // In an inbox's own tab every chat is from that inbox: the badges only help in "All".
                         LocalRoomInboxes provides roomListState.inboxState?.takeIf { it.selected == Inbox.All || it.accounts.isNotEmpty() }?.roomInboxes,
                     ) {
-                        RoomListContentView(
-                            contentState = roomListState.contentState,
-                            filtersState = roomListState.filtersState,
-                            spaceFiltersState = roomListState.spaceFiltersState,
-                            lazyListState = roomsLazyListState,
-                            hideInvitesAvatars = roomListState.hideInvitesAvatars,
-                            eventSink = roomListState.eventSink,
-                            onSetUpRecoveryClick = onSetUpRecoveryClick,
-                            onConfirmRecoveryKeyClick = onConfirmRecoveryKeyClick,
-                            onRoomClick = ::onRoomClick,
-                            onCreateRoomClick = onStartChatClick,
-                            contentPadding = lazyColumnContentPadding + contentPadding,
+                        InboxSwipe(
+                            inboxState = roomListState.inboxState?.takeIf { !roomListState.isShowingArchive },
+                            currentPage = (roomListState.contentState as? RoomListContentState.Rooms)?.summaries,
+                            contentPadding = lazyColumnContentPadding,
+                            onSelectInbox = { inbox -> roomListState.eventSink(RoomListEvent.SelectInbox(inbox)) },
                             modifier = Modifier
                                 .padding(outerPadding)
                                 .consumeWindowInsets(outerPadding)
-                        )
+                        ) {
+                            RoomListContentView(
+                                contentState = roomListState.contentState,
+                                filtersState = roomListState.filtersState,
+                                spaceFiltersState = roomListState.spaceFiltersState,
+                                lazyListState = roomsLazyListState,
+                                hideInvitesAvatars = roomListState.hideInvitesAvatars,
+                                eventSink = roomListState.eventSink,
+                                onSetUpRecoveryClick = onSetUpRecoveryClick,
+                                onConfirmRecoveryKeyClick = onConfirmRecoveryKeyClick,
+                                onRoomClick = ::onRoomClick,
+                                onCreateRoomClick = onStartChatClick,
+                                contentPadding = lazyColumnContentPadding + contentPadding,
+                            )
+                        }
                         SpaceFiltersView(roomListState.spaceFiltersState)
                     }
                     HomeNavigationBarItem.Spaces -> {

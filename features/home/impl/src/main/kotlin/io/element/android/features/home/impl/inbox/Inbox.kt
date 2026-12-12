@@ -9,7 +9,10 @@ package io.element.android.features.home.impl.inbox
 
 import kotlinx.collections.immutable.persistentListOf
 import androidx.compose.runtime.Immutable
+import io.element.android.features.home.impl.model.RoomListRoomSummary
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableMap
+import kotlinx.collections.immutable.persistentMapOf
 
 /**
  * The room list is split by messenger, like folders in Telegram: everything, the chats native to Matrix,
@@ -91,6 +94,8 @@ data class InboxState(
     val roomInboxes: RoomInboxes? = null,
     /** The accounts of the selected messenger, when it has several: the row under the tabs to pick one. */
     val accounts: ImmutableList<InboxSummary> = persistentListOf(),
+    /** The first chats of the tabs beside the selected one, shown next to the list while swiping to them. */
+    val pages: ImmutableMap<Inbox, ImmutableList<RoomListRoomSummary>> = persistentMapOf(),
 ) {
     /** The tab that's selected: the messenger, also while one of its accounts is. */
     val selectedTab: Inbox

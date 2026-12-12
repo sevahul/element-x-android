@@ -313,29 +313,18 @@ private fun RoomsViewList(
                 items = state.summaries,
                 contentType = { _, room -> room.contentType() },
             ) { index, room ->
-                val row = @Composable {
-                    RoomSummaryRow(
-                        room = room,
-                        hideInviteAvatars = hideInvitesAvatars,
-                        isInviteSeen = room.displayType == RoomSummaryDisplayType.INVITE &&
-                            state.seenRoomInvites.contains(room.roomId),
-                        showUnreadCount = state.showUnreadCount,
-                        showAllActivity = state.showAllActivity,
-                        showPinned = state.showPinnedFavorites && room.isFavorite,
-                        onClick = onRoomClick,
-                        eventSink = eventSink,
-                    )
-                }
-                if (room.displayType == RoomSummaryDisplayType.ROOM) {
-                    SwipeToArchive(
-                        isArchived = room.isLowPriority,
-                        onArchiveChange = { isArchived -> eventSink(RoomListEvent.SetRoomIsArchived(room.roomId, isArchived)) },
-                    ) {
-                        row()
-                    }
-                } else {
-                    row()
-                }
+                // Archiving is in the chat's menu: a sideways swipe goes to the next tab.
+                RoomSummaryRow(
+                    room = room,
+                    hideInviteAvatars = hideInvitesAvatars,
+                    isInviteSeen = room.displayType == RoomSummaryDisplayType.INVITE &&
+                        state.seenRoomInvites.contains(room.roomId),
+                    showUnreadCount = state.showUnreadCount,
+                    showAllActivity = state.showAllActivity,
+                    showPinned = state.showPinnedFavorites && room.isFavorite,
+                    onClick = onRoomClick,
+                    eventSink = eventSink,
+                )
                 if (index != state.summaries.lastIndex) {
                     HorizontalDivider(modifier = Modifier.padding(start = roomDividerStartPadding))
                 }
