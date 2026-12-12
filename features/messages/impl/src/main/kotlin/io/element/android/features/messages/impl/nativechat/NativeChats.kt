@@ -52,7 +52,15 @@ class NativeChats(
         // The person a private chat is with: the only bridged user of a room with the user and the bridge's bot.
         val bridgedUsers = members.filter { TELEGRAM_USER.containsMatchIn(it) || WHATSAPP_USER.containsMatchIn(it) }
         val other = bridgedUsers.singleOrNull()?.takeIf { room.isDirect || members.size <= 3 }
+        // A private chat's topic names the person it's with: the surest way, as a Telegram chat also has the bridge's
+        // user for the user's own Telegram account, so it seems to have two people in it.
+        val topic = room.topic.orEmpty()
+        val topicUsername = TOPIC_USERNAME.find(topic)?.groupValues?.get(1)
+        val topicPhone = TOPIC_PHONE.find(topic)?.groupValues?.get(1)
         val intent = when {
+            topic.startsWith("Telegram private chat") && (topicUsername != null || topicPhone != null) ->
+                viewIntent(if (topicUsername != null) "tg://resolve?domain=$topicUsername" else "tg://resolve?phone=$topicPhone")
+            topic.startsWith("WhatsApp private chat") && topicPhone != null -> viewIntent("https://wa.me/$topicPhone")
             other != null && TELEGRAM_USER.containsMatchIn(other) -> {
                 // Telegram opens a chat by username or phone number reliably, by user ID only when it has the user at hand.
                 val username = room.topic?.let { TOPIC_USERNAME.find(it)?.groupValues?.get(1) }
