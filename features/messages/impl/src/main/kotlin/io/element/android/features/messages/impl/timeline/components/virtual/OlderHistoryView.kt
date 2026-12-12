@@ -47,7 +47,7 @@ fun OlderHistoryView(
         Text(
             text = when (state) {
                 null, is OlderHistoryState.Loading -> "Getting older messages from $network…"
-                is OlderHistoryState.Done -> "This is the whole chat: there's nothing older on $network"
+                is OlderHistoryState.Done -> "Nothing older came from $network"
                 is OlderHistoryState.Unsupported -> "Older messages of this chat can't be brought from $network"
                 is OlderHistoryState.Failed -> "Couldn't get older messages from $network"
             },
