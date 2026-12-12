@@ -97,6 +97,7 @@ class RoomDetailsPresenter(
         val roomName by remember { derivedStateOf { roomInfo.name?.trim().orEmpty() } }
         val roomTopic by remember { derivedStateOf { roomInfo.topic } }
         val isFavorite by remember { derivedStateOf { roomInfo.isFavorite } }
+        val isArchived by remember { derivedStateOf { roomInfo.isLowPriority } }
         val joinRule by remember { derivedStateOf { roomInfo.joinRule } }
         val hasNewContent by remember {
             derivedStateOf {
@@ -168,6 +169,7 @@ class RoomDetailsPresenter(
                     }
                 }
                 is RoomDetailsEvent.SetFavorite -> scope.setFavorite(event.isFavorite)
+                is RoomDetailsEvent.SetArchived -> scope.launch { room.setIsLowPriority(event.isArchived) }
                 is RoomDetailsEvent.CopyToClipboard -> {
                     clipboardHelper.copyPlainText(event.text) {
                         snackbarDispatcher.post(SnackbarMessage(CommonStrings.common_copied_to_clipboard))
@@ -209,6 +211,7 @@ class RoomDetailsPresenter(
             leaveRoomState = leaveRoomState,
             roomNotificationSettings = roomNotificationSettingsState.roomNotificationSettings(),
             isFavorite = isFavorite,
+            isArchived = isArchived,
             displayRolesAndPermissionsSettings = !isDm && permissions.canEditRolesAndPermissions,
             isPublic = joinRule == JoinRule.Public,
             heroes = roomInfo.heroes,

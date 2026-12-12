@@ -38,6 +38,8 @@ data class RoomDetailsState(
     val leaveRoomState: LeaveRoomState,
     val roomNotificationSettings: RoomNotificationSettings?,
     val isFavorite: Boolean,
+    /** Archived, like in Telegram: kept as the low priority tag. */
+    val isArchived: Boolean = false,
     val displayRolesAndPermissionsSettings: Boolean,
     val isPublic: Boolean,
     val heroes: ImmutableList<MatrixUser>,

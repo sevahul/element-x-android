@@ -303,6 +303,10 @@ fun RoomDetailsView(
                         state.eventSink(RoomDetailsEvent.SetFavorite(it))
                     }
                 )
+                ArchivedItem(
+                    isArchived = state.isArchived,
+                    onArchivedChanges = { state.eventSink(RoomDetailsEvent.SetArchived(it)) },
+                )
                 if (state.canShowSecurityAndPrivacy && state.roomType is RoomDetailsType.Room) {
                     SecurityAndPrivacyItem(
                         onClick = onSecurityAndPrivacyClick
@@ -725,16 +729,25 @@ private fun FavoriteItem(
     isFavorite: Boolean,
     onFavoriteChanges: (Boolean) -> Unit,
 ) {
-    val (textResId, icon) = if (isFavorite) {
-        CommonStrings.common_favourited to CompoundIcons.FavouriteSolid()
-    } else {
-        CommonStrings.common_favourite to CompoundIcons.Favourite()
-    }
+    // Like the chat list: a favourite is a chat pinned on top.
     PreferenceSwitch(
-        icon = icon,
-        title = stringResource(id = textResId),
+        icon = CompoundIcons.Pin(),
+        title = "Pinned",
         isChecked = isFavorite,
         onCheckedChange = onFavoriteChanges
+    )
+}
+
+@Composable
+private fun ArchivedItem(
+    isArchived: Boolean,
+    onArchivedChanges: (Boolean) -> Unit,
+) {
+    PreferenceSwitch(
+        icon = CompoundIcons.ExportArchive(),
+        title = "Archived",
+        isChecked = isArchived,
+        onCheckedChange = onArchivedChanges
     )
 }
 
