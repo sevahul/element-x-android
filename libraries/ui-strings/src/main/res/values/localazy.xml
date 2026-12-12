@@ -459,7 +459,7 @@ Reason: %1$s."</string>
   <string name="common_video_quality_standard_description">"Balance of quality and upload speed"</string>
   <string name="common_voice_message">"Voice message"</string>
   <string name="common_waiting">"Waiting…"</string>
-  <string name="common_waiting_for_decryption_key">"Waiting for this message"</string>
+  <string name="common_waiting_for_decryption_key">"Encrypted message: this device doesn\'t have its key"</string>
   <string name="common_waiting_live_location">"Waiting for live location…"</string>
   <string name="common_world_readable_history">"Anyone can see history"</string>
   <string name="common_you">"You"</string>
