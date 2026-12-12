@@ -35,6 +35,9 @@ import io.element.android.features.home.impl.filters.into
 import io.element.android.features.home.impl.datasource.BridgeAccounts
 import io.element.android.features.home.impl.inbox.Inbox
 import io.element.android.features.home.impl.inbox.InboxPage
+import io.element.android.features.home.impl.inbox.SubspaceGroup
+import io.element.android.features.home.impl.datasource.Subspace
+import kotlinx.collections.immutable.persistentListOf
 import io.element.android.features.home.impl.inbox.InboxSummary
 import io.element.android.features.preferences.impl.accounts.accountStateText
 import io.element.android.features.preferences.impl.accounts.needsAttention
@@ -317,8 +320,19 @@ class RoomListPresenter(
                     pageInboxes.associateWith { inbox ->
                         val accounts = (inbox as? Inbox.Network)?.let { inboxes.accounts[it.name] }.orEmpty().toImmutableList()
                         inboxPage(rooms, inboxes.filters[inbox], pinFavorites, accounts)
+                            .copy(subspaces = subspaceGroups(rooms, inboxes.subspaces[inbox].orEmpty()))
                     }
                 }
+            }
+        }
+        val subspaceGroups by produceState<ImmutableList<SubspaceGroup>>(persistentListOf(), selectedInbox, inboxes) {
+            val subspaces = inboxes.subspaces[selectedInbox].orEmpty()
+            if (subspaces.isEmpty()) {
+                value = persistentListOf()
+                return@produceState
+            }
+            inboxDataSource.allRoomsFlow.collectLatest { rooms ->
+                value = withContext(Dispatchers.Default) { subspaceGroups(rooms, subspaces) }
             }
         }
         val inboxRoomIds = remember(inboxFilter) { (inboxFilter as? RoomListFilter.Identifiers)?.values?.toSet() }
@@ -369,6 +383,7 @@ class RoomListPresenter(
                     roomInboxes = inboxes.roomInboxes,
                     accounts = network?.let { inboxes.accounts[it] }.orEmpty().toImmutableList(),
                     pages = pages.filterKeys { it != selectedInbox }.toImmutableMap(),
+                    subspaces = subspaceGroups,
                 )
             },
             // Same per-room count as the SDK's total unread notifications, so it can be subtracted from it.
@@ -508,6 +523,19 @@ class RoomListPresenter(
             accounts = accounts,
         )
     }
+
+    /** The subspaces of a tab with their chats, like the list orders them, the archived ones left out. */
+    private fun subspaceGroups(rooms: List<RoomSummary>, subspaces: List<Subspace>): ImmutableList<SubspaceGroup> =
+        subspaces.map { subspace ->
+            val inIt = rooms.filter { it.roomId in subspace.roomIds && !it.info.isSpace && !it.info.isLowPriority }
+            SubspaceGroup(
+                roomId = subspace.roomId.value,
+                name = subspace.name,
+                avatarUrl = subspace.avatarUrl,
+                unreadChats = inIt.count { it.info.numUnreadNotifications > 0 || it.info.isMarkedUnread },
+                rooms = inIt.map(roomListDataSource::toListSummary).toImmutableList(),
+            )
+        }.toImmutableList()
 
     private fun archivedChatsSummary(rooms: List<RoomSummary>): ArchivedChatsSummary? {
         if (rooms.isEmpty()) return null

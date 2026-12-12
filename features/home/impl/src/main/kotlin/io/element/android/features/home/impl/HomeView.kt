@@ -14,7 +14,8 @@ import io.element.android.features.preferences.impl.accounts.AccountsDialog
 import io.element.android.features.home.impl.inbox.InboxAccounts
 import io.element.android.features.home.impl.inbox.InboxPage
 import io.element.android.features.home.impl.inbox.InboxSwipe
-import io.element.android.features.home.impl.inbox.LocalInboxAccountsRow
+import io.element.android.features.home.impl.inbox.LocalInboxListHeader
+import io.element.android.features.home.impl.inbox.SubspaceGroups
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -35,6 +36,7 @@ import androidx.compose.material3.FabPosition
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -245,6 +247,12 @@ private fun HomeScaffold(
         }
     }
 
+    // The Spaces screen has no way in anymore: one left open in an older version goes back to the chats.
+    LaunchedEffect(state.currentHomeNavigationBarItem) {
+        if (state.currentHomeNavigationBarItem != HomeNavigationBarItem.Chats) {
+            state.eventSink(HomeEvent.SelectHomeNavigationBarItem(HomeNavigationBarItem.Chats))
+        }
+    }
     val roomsLazyListState = rememberLazyListState()
     val spacesLazyListState = rememberLazyListState()
 
@@ -290,54 +298,25 @@ private fun HomeScaffold(
                 syncStatus = roomListState.syncStatus,
                 onSelectInbox = { inbox -> roomListState.eventSink(RoomListEvent.SelectInbox(inbox)) },
                 onOpenAccounts = { showAccounts = true }.takeIf { roomListAccess != null },
+                onCreateSpaceClick = onCreateSpaceClick,
             )
         },
         floatingActionButton = {
-            val coroutineScope = rememberCoroutineScope()
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            val availableUpdate = state.appUpdates.available
-            if (availableUpdate != null && state.currentHomeNavigationBarItem == HomeNavigationBarItem.Chats) {
-                UpdateAppButton(release = availableUpdate, modifier = Modifier.padding(bottom = 12.dp))
-            }
-            HomeBottomBar(
-                // The Scaffold uses top-only insets so the scrollable content can go edge-to-edge behind the
-                // navigation bar, so the floating toolbar has to apply the bottom inset itself to avoid overlapping it.
+            // The spaces are tabs, listed in full from the end of the tab row, so there's no Chats/Spaces bar: only the
+            // button for a new chat.
+            Column(
+                horizontalAlignment = Alignment.End,
+                // The Scaffold uses top-only insets so the content can go edge-to-edge behind the navigation bar.
                 modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars),
-                currentHomeNavigationBarItem = state.currentHomeNavigationBarItem,
-                onItemClick = { item ->
-                    // scroll to top if selecting the same item
-                    if (item == state.currentHomeNavigationBarItem) {
-                        val lazyListStateTarget = when (item) {
-                            HomeNavigationBarItem.Chats -> roomsLazyListState
-                            HomeNavigationBarItem.Spaces -> spacesLazyListState
-                        }
-                        coroutineScope.launch {
-                            if (lazyListStateTarget.firstVisibleItemIndex > 10) {
-                                lazyListStateTarget.scrollToItem(10)
-                            }
-                            // Also reset the scrollBehavior height offset as it's not triggered by programmatic scrolls
-                            scrollBehavior.state.heightOffset = 0f
-                            lazyListStateTarget.animateScrollToItem(0)
-                        }
-                    } else {
-                        state.eventSink(HomeEvent.SelectHomeNavigationBarItem(item))
-                    }
-                },
-                floatingActionButton = {
-                    when (state.currentHomeNavigationBarItem) {
-                        HomeNavigationBarItem.Chats -> {
-                            HomeFloatingActionButton(onStartChatClick, CommonStrings.action_create_room)
-                        }
-                        HomeNavigationBarItem.Spaces -> {
-                            HomeFloatingActionButton(onCreateSpaceClick, CommonStrings.action_create_space)
-                        }
-                    }
-                },
-                totalUnreadCount = state.totalUnreadCount.toInt(),
-            )
+            ) {
+                val availableUpdate = state.appUpdates.available
+                if (availableUpdate != null) {
+                    UpdateAppButton(release = availableUpdate, modifier = Modifier.padding(bottom = 12.dp))
+                }
+                HomeFloatingActionButton(onStartChatClick, CommonStrings.action_create_room)
             }
         },
-        floatingActionButtonPosition = FabPosition.Center,
+        floatingActionButtonPosition = FabPosition.End,
         contentWindowInsets = scaffoldScrollableContentInsets,
         content = { padding ->
             val outerPadding = PaddingValues(
@@ -361,21 +340,34 @@ private fun HomeScaffold(
                     HomeNavigationBarItem.Chats -> CompositionLocalProvider(
                         // In an inbox's own tab every chat is from that inbox: the badges only help in "All".
                         LocalRoomInboxes provides roomListState.inboxState?.takeIf { it.selected == Inbox.All || it.accounts.isNotEmpty() }?.roomInboxes,
-                        // A messenger with several accounts, like two Instagram profiles: all of them, or one.
-                        LocalInboxAccountsRow provides roomListState.inboxState?.takeIf { it.accounts.isNotEmpty() }?.let { inboxState ->
-                            {
-                                InboxAccounts(
-                                    state = inboxState,
-                                    onSelectInbox = { inbox -> roomListState.eventSink(RoomListEvent.SelectInbox(inbox)) },
-                                    modifier = Modifier.padding(vertical = 8.dp),
-                                )
-                            }
-                        },
+                        // A messenger with several accounts, like two Instagram profiles: all of them, or one; and the tab's
+                        // subspaces, like WhatsApp communities, each unfolding to its chats.
+                        LocalInboxListHeader provides roomListState.inboxState
+                            ?.takeIf { (it.accounts.isNotEmpty() || it.subspaces.isNotEmpty()) && !roomListState.isShowingArchive }
+                            ?.let { inboxState ->
+                                {
+                                    InboxAccounts(
+                                        state = inboxState,
+                                        onSelectInbox = { inbox -> roomListState.eventSink(RoomListEvent.SelectInbox(inbox)) },
+                                        modifier = Modifier.padding(vertical = 8.dp),
+                                    )
+                                    SubspaceGroups(
+                                        groups = inboxState.subspaces,
+                                        onRoomClick = ::onRoomClick,
+                                        eventSink = roomListState.eventSink,
+                                    )
+                                }
+                            },
                     ) {
                         InboxSwipe(
                             inboxState = roomListState.inboxState?.takeIf { !roomListState.isShowingArchive },
                             currentPage = (roomListState.contentState as? RoomListContentState.Rooms)?.let { rooms ->
-                                InboxPage(rooms.summaries, rooms.archivedChats, roomListState.inboxState?.accounts.orEmpty().toImmutableList())
+                                InboxPage(
+                                    rooms = rooms.summaries,
+                                    archivedChats = rooms.archivedChats,
+                                    accounts = roomListState.inboxState?.accounts.orEmpty().toImmutableList(),
+                                    subspaces = roomListState.inboxState?.subspaces.orEmpty().toImmutableList(),
+                                )
                             },
                             contentPadding = lazyColumnContentPadding,
                             onSelectInbox = { inbox -> roomListState.eventSink(RoomListEvent.SelectInbox(inbox)) },
@@ -434,35 +426,6 @@ private fun HomeFloatingActionButton(
             imageVector = CompoundIcons.Plus(),
             contentDescription = stringResource(id = contentDescription),
         )
-    }
-}
-
-@Composable
-private fun HomeBottomBar(
-    totalUnreadCount: Int,
-    currentHomeNavigationBarItem: HomeNavigationBarItem,
-    onItemClick: (HomeNavigationBarItem) -> Unit,
-    modifier: Modifier = Modifier,
-    floatingActionButton: (@Composable () -> Unit)?,
-) {
-    HorizontalFloatingToolbar(
-        floatingActionButton = floatingActionButton,
-        modifier = modifier
-            .zIndex(1f),
-    ) {
-        HomeNavigationBarItem.entries.forEachIndexed { index, item ->
-            if (index > 0) {
-                HorizontalFloatingToolbarSeparator()
-            }
-            val isSelected = currentHomeNavigationBarItem == item
-            HorizontalFloatingToolbarItem(
-                icon = item.icon(isSelected),
-                tooltipLabel = stringResource(item.labelRes),
-                isSelected = isSelected,
-                onClick = { onItemClick(item) },
-                counter = totalUnreadCount.takeIf { item == HomeNavigationBarItem.Chats && it > 0 }
-            )
-        }
     }
 }
 

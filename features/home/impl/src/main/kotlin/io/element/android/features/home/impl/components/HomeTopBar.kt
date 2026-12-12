@@ -65,6 +65,7 @@ import io.element.android.features.home.impl.filters.RoomListFiltersView
 import io.element.android.features.home.impl.filters.aRoomListFiltersState
 import io.element.android.features.home.impl.inbox.Inbox
 import io.element.android.features.home.impl.inbox.InboxState
+import io.element.android.features.home.impl.inbox.InboxList
 import io.element.android.features.home.impl.inbox.InboxTabs
 import io.element.android.features.home.impl.roomlist.SyncStatus
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersEvent
@@ -123,6 +124,7 @@ fun HomeTopBar(
     onSelectInbox: (Inbox) -> Unit = {},
     syncStatus: SyncStatus? = null,
     onOpenAccounts: (() -> Unit)? = null,
+    onCreateSpaceClick: () -> Unit = {},
 ) {
     val contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
     Column(modifier) {
@@ -223,7 +225,8 @@ fun HomeTopBar(
         if (displayFilters) {
             TopAppBarScrollBehaviorLayout(scrollBehavior = scrollBehavior) {
                 Column {
-                    // Like Telegram, only the inbox tabs show by default; the filters fold out from the end of the row.
+                    // Like Telegram, only the inbox tabs show by default; every tab in full, with the spaces' whole names,
+                    // and the filters fold out from the end of the row.
                     var showFilters by rememberSaveable { mutableStateOf(false) }
                     if (inboxState != null) {
                         InboxTabs(
@@ -241,6 +244,17 @@ fun HomeTopBar(
                                 }
                             },
                         )
+                        if (showFilters) {
+                            InboxList(
+                                state = inboxState,
+                                onSelectInbox = { inbox ->
+                                    onSelectInbox(inbox)
+                                    showFilters = false
+                                },
+                                onCreateSpaceClick = onCreateSpaceClick,
+                                modifier = Modifier.padding(contentPadding),
+                            )
+                        }
                     }
                     if (inboxState == null || showFilters || filtersState.hasAnyFilterSelected) {
                         RoomListFiltersView(

@@ -83,6 +83,8 @@ data class Inboxes(
     val roomInboxes: RoomInboxes? = null,
     /** The accounts of each messenger that has several, by its tab's network name. */
     val accounts: Map<String, List<InboxSummary>> = emptyMap(),
+    /** The subspaces of each tab, whose chats are in them rather than in the tab's list. */
+    val subspaces: Map<Inbox, List<Subspace>> = emptyMap(),
 ) {
     companion object {
         val NONE = Inboxes(emptyList(), emptyMap())
@@ -105,7 +107,19 @@ private data class SpaceRooms(
     val own: List<OwnSpace>,
     /** The accounts of each messenger that has several, e.g. two Instagram profiles, each with its own space. */
     val accounts: Map<String, List<AccountSpace>> = emptyMap(),
+    /** The spaces of each messenger's accounts, by network name, whose subspaces are the messenger's. */
+    val networkSpaces: Map<String, List<RoomId>> = emptyMap(),
+    /** The spaces directly in each space, e.g. the WhatsApp communities in an account's space. */
+    val subspaces: Map<RoomId, List<Subspace>> = emptyMap(),
 )
+
+/**
+ * A space in a tab's space, like a WhatsApp community or a Telegram folder of chats: one row in the tab's list,
+ * which unfolds to its chats.
+ *
+ * @param roomIds the chats in it, also those in its own subspaces.
+ */
+data class Subspace(val roomId: RoomId, val name: String, val avatarUrl: String?, val roomIds: Set<RoomId>)
 
 private data class AccountSpace(val spaceId: RoomId, val name: String, val roomIds: Set<RoomId>)
 
@@ -153,7 +167,21 @@ class InboxDataSource(
                 .filter { it.level == 0 && !BRIDGE_SPACE_TOPIC.containsMatchIn(it.spaceRoom.topic.orEmpty()) }
                 .map { OwnSpace(it.spaceRoom.roomId, it.spaceRoom.displayName, descendantsBySpace.allDescendants(it.spaceRoom.roomId)) }
                 .sortedBy { it.name.lowercase() }
-            SpaceRooms(bridged, own, accounts)
+            val spacesById = filters.associateBy { it.spaceRoom.roomId }
+            val subspaces = descendantsBySpace.mapValues { (_, children) ->
+                children.mapNotNull { child ->
+                    spacesById[child]?.let { space ->
+                        Subspace(space.spaceRoom.roomId, space.spaceRoom.displayName, space.spaceRoom.avatarUrl, descendantsBySpace.allDescendants(child))
+                    }
+                }.sortedBy { it.name.lowercase() }
+            }.filterValues { it.isNotEmpty() }
+            SpaceRooms(
+                bridged = bridged,
+                own = own,
+                accounts = accounts,
+                networkSpaces = byNetwork.mapValues { (_, accounts) -> accounts.map { it.spaceId } },
+                subspaces = subspaces,
+            )
         }
         .distinctUntilChanged()
 
@@ -215,6 +243,21 @@ class InboxDataSource(
         // isn't listed until a message comes: it would show the bridge adding the user, from when it was bridged.
         val chatRooms = rooms.filterNot { it.info.isSpace || (it.roomId in allBridgedRoomIds && it.hasNoMessages()) }
         val networks = bridgedRoomIds.keys.sorted()
+        val chatRoomIdSet = chatRooms.map { it.roomId }.toSet()
+        // A tab's subspaces with chats in them; their chats leave the tab's own list for theirs.
+        val tabSubspaces = buildMap<Inbox, List<Subspace>> {
+            fun subspacesOf(roots: List<RoomId>) = roots.flatMap { spaceRooms.subspaces[it].orEmpty() }
+                .filter { subspace -> subspace.roomIds.any { it in chatRoomIdSet } }
+            networks.forEach { network -> put(Inbox.Network(network), subspacesOf(spaceRooms.networkSpaces[network].orEmpty())) }
+            spaceRooms.own.forEach { space -> put(Inbox.Space(space.roomId.value), subspacesOf(listOf(space.roomId))) }
+            spaceRooms.accounts.forEach { (network, accounts) ->
+                accounts.forEach { account -> put(Inbox.Account(network, account.spaceId.value), subspacesOf(listOf(account.spaceId))) }
+            }
+        }.filterValues { it.isNotEmpty() }
+        fun RoomListFilter.Identifiers.withoutSubspaces(inbox: Inbox): RoomListFilter.Identifiers {
+            val inSubspaces = tabSubspaces[inbox]?.flatMap { it.roomIds }?.toSet() ?: return this
+            return RoomListFilter.Identifiers(values.filterNot { it in inSubspaces })
+        }
         Inboxes(
             summaries = buildList {
                 add(InboxSummary(Inbox.All, chatRooms.countUnread { true }))
@@ -234,16 +277,20 @@ class InboxDataSource(
                 put(Inbox.Matrix, RoomListFilter.Identifiers(chatRooms.map { it.roomId }.filterNot { it in inAnySpace }.sortedBy { it.value }))
                 val chatRoomIds = chatRooms.map { it.roomId }.toSet()
                 networks.forEach { network ->
-                    put(Inbox.Network(network), RoomListFilter.Identifiers(bridgedRoomIds.getValue(network).filter { it in chatRoomIds }.sortedBy { it.value }))
+                    val inbox = Inbox.Network(network)
+                    put(inbox, RoomListFilter.Identifiers(bridgedRoomIds.getValue(network).filter { it in chatRoomIds }.sortedBy { it.value }).withoutSubspaces(inbox))
                 }
                 spaceRooms.own.forEach { space ->
-                    put(Inbox.Space(space.roomId.value), RoomListFilter.Identifiers(space.roomIds.filter { it in chatRoomIds }.sortedBy { it.value }))
+                    val inbox = Inbox.Space(space.roomId.value)
+                    put(inbox, RoomListFilter.Identifiers(space.roomIds.filter { it in chatRoomIds }.sortedBy { it.value }).withoutSubspaces(inbox))
                 }
                 spaceRooms.accounts.forEach { (network, accounts) ->
                     accounts.forEach { account ->
+                        val inbox = Inbox.Account(network, account.spaceId.value)
                         put(
-                            Inbox.Account(network, account.spaceId.value),
-                            RoomListFilter.Identifiers(account.roomIds.filter { it in chatRoomIds && it !in botRoomIds }.sortedBy { it.value }),
+                            inbox,
+                            RoomListFilter.Identifiers(account.roomIds.filter { it in chatRoomIds && it !in botRoomIds }.sortedBy { it.value })
+                                .withoutSubspaces(inbox),
                         )
                     }
                 }
@@ -268,6 +315,7 @@ class InboxDataSource(
                     )
                 }
             },
+            subspaces = tabSubspaces,
         )
     }
         .flowOn(coroutineDispatchers.computation)

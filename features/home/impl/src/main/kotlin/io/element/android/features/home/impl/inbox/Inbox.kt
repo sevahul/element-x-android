@@ -84,10 +84,24 @@ data class InboxPage(
     val rooms: ImmutableList<RoomListRoomSummary>,
     val archivedChats: ArchivedChatsSummary?,
     val accounts: ImmutableList<InboxSummary> = persistentListOf(),
+    val subspaces: ImmutableList<SubspaceGroup> = persistentListOf(),
 )
 
-/** The row of a messenger's accounts at the top of the list, set by the home screen; null when there's none. */
-val LocalInboxAccountsRow = staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
+/**
+ * A space in the tab's space, like a WhatsApp community: one row at the top of the tab's list, which unfolds to its
+ * chats, as they aren't in the list itself.
+ */
+@Immutable
+data class SubspaceGroup(
+    val roomId: String,
+    val name: String,
+    val avatarUrl: String?,
+    val unreadChats: Int,
+    val rooms: ImmutableList<RoomListRoomSummary>,
+)
+
+/** The top of a tab's list, set by the home screen: a messenger's accounts and the tab's subspaces; null when none. */
+val LocalInboxListHeader = staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
 
 /**
  * @param unreadChats the number of chats with unread notifications in this inbox, archived chats left out.
@@ -113,6 +127,8 @@ data class InboxState(
     val accounts: ImmutableList<InboxSummary> = persistentListOf(),
     /** The tabs beside the selected one, as their list starts, shown next to the list while swiping to them. */
     val pages: ImmutableMap<Inbox, InboxPage> = persistentMapOf(),
+    /** The subspaces of the selected tab, like WhatsApp communities, each unfolding to its chats. */
+    val subspaces: ImmutableList<SubspaceGroup> = persistentListOf(),
 ) {
     /** The tab that's selected: the messenger, also while one of its accounts is. */
     val selectedTab: Inbox

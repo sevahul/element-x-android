@@ -188,6 +188,7 @@ private fun PagePreview(tab: Inbox, page: InboxPage, inboxState: InboxState, con
                 modifier = Modifier.padding(vertical = 8.dp),
             )
         }
+        SubspaceGroups(groups = page.subspaces, onRoomClick = {}, eventSink = {})
         page.archivedChats?.let { archivedChats ->
             ArchivedChatsRow(summary = archivedChats, onClick = {})
             HorizontalDivider()
