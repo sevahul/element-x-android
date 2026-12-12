@@ -10,6 +10,7 @@ package io.element.android.features.home.impl
 
 import io.element.android.features.home.impl.inbox.LocalRoomInboxes
 import io.element.android.features.home.impl.inbox.Inbox
+import io.element.android.features.preferences.impl.accounts.AccountsDialog
 import io.element.android.features.home.impl.inbox.InboxSwipe
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.compose.BackHandler
@@ -31,7 +32,11 @@ import androidx.compose.material3.FabPosition
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -210,6 +215,15 @@ private fun HomeScaffold(
         onRoomClick(room.roomId)
     }
 
+    val roomListAccess = state.roomListState.bridgeAccounts.access
+    var showAccounts by rememberSaveable { mutableStateOf(false) }
+    if (showAccounts && roomListAccess != null) {
+        AccountsDialog(access = roomListAccess, onDismiss = {
+            showAccounts = false
+            state.roomListState.eventSink(RoomListEvent.RefreshAccounts)
+        })
+    }
+
     val appBarState = rememberTopAppBarState()
     val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(appBarState)
     val snackbarHostState = rememberSnackbarHostState(snackbarMessage = state.snackbarMessage)
@@ -272,6 +286,7 @@ private fun HomeScaffold(
                 inboxState = roomListState.inboxState,
                 syncStatus = roomListState.syncStatus,
                 onSelectInbox = { inbox -> roomListState.eventSink(RoomListEvent.SelectInbox(inbox)) },
+                onOpenAccounts = { showAccounts = true }.takeIf { roomListAccess != null },
             )
         },
         floatingActionButton = {

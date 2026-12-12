@@ -47,6 +47,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -139,7 +140,11 @@ private fun NetworkRow(api: BridgeApi, bridge: String, name: String, refresh: In
                 onSuccess = { list ->
                     list.forEach { login ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("${login.name}${login.handle?.let { " ($it)" }.orEmpty()} · ${stateText(login.state)}", modifier = Modifier.weight(1f))
+                            Text(
+                                "${login.name}${login.handle?.let { " ($it)" }.orEmpty()} · ${accountStateText(login.state)}",
+                                color = if (login.needsAttention) MaterialTheme.colorScheme.error else Color.Unspecified,
+                                modifier = Modifier.weight(1f),
+                            )
                             TextButton(onClick = {
                                 scope.launch {
                                     runCatching { api.logout(bridge, login.id) }
@@ -155,13 +160,6 @@ private fun NetworkRow(api: BridgeApi, bridge: String, name: String, refresh: In
     }
 }
 
-private fun stateText(state: String?): String = when (state) {
-    null, "CONNECTED" -> "connected"
-    "CONNECTING", "BACKFILLING" -> "connecting"
-    "BAD_CREDENTIALS" -> "signed out, connect again"
-    "TRANSIENT_DISCONNECT", "UNKNOWN_ERROR" -> "having trouble"
-    else -> state.lowercase().replace('_', ' ')
-}
 
 /** Walks through a bridge's login: the way to sign in, then each step the bridge asks for, until it's connected. */
 @Composable

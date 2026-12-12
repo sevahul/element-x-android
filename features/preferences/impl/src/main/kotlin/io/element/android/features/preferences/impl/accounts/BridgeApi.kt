@@ -108,6 +108,20 @@ class BridgeApi(private val access: BridgeAccess) {
     }
 }
 
+/** How an account is doing, in words: connected and up to date, bringing in its history, or what's wrong. */
+fun accountStateText(state: String?): String = when (state) {
+    null, "CONNECTED" -> "connected, up to date"
+    "CONNECTING" -> "connecting"
+    "BACKFILLING" -> "bringing in the history"
+    "BAD_CREDENTIALS", "LOGGED_OUT" -> "signed out, connect again"
+    "TRANSIENT_DISCONNECT", "UNKNOWN_ERROR" -> "not syncing, having trouble"
+    else -> state.lowercase().replace('_', ' ')
+}
+
+/** Whether the account's chats aren't coming in until the user does something, like signing in again. */
+val BridgeLogin.needsAttention: Boolean
+    get() = state in setOf("BAD_CREDENTIALS", "LOGGED_OUT", "TRANSIENT_DISCONNECT", "UNKNOWN_ERROR")
+
 private fun String.encoded(): String = URLEncoder.encode(this, "UTF-8")
 
 /** A text of the API: a plain string, or a localisable message with its text. */

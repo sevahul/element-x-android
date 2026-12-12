@@ -32,7 +32,18 @@ import io.element.android.libraries.matrix.api.roomlist.RoomListService
 import io.element.android.libraries.matrix.api.roomlist.RoomSummary
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.CoroutineScope
+import io.element.android.features.preferences.impl.accounts.BridgeLogin
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.shareIn
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
@@ -40,6 +51,7 @@ import kotlinx.coroutines.flow.map
 
 // Large enough to hold every room, to know which inbox each one belongs to.
 private const val ALL_ROOMS_PAGE_SIZE = 10_000
+private val ACCOUNTS_REFRESH = 1.minutes
 
 // The topic of the personal space each mautrix bridge creates for its user, e.g. "Your Telegram bridged chats - name".
 private val BRIDGE_SPACE_TOPIC = Regex("^Your (.+?) bridged chats(?: - (.+))?")
@@ -74,6 +86,16 @@ data class Inboxes(
 ) {
     companion object {
         val NONE = Inboxes(emptyList(), emptyMap())
+    }
+}
+
+/**
+ * The accounts connected on the messengers, by messenger name, and what's needed to manage them; no access before the
+ * session is known.
+ */
+data class BridgeAccounts(val access: BridgeAccess?, val logins: Map<String, List<BridgeLogin>>) {
+    companion object {
+        val NONE = BridgeAccounts(null, emptyMap())
     }
 }
 
@@ -142,6 +164,37 @@ class InboxDataSource(
         .distinctUntilChanged()
         .mapLatest { hasAccounts -> if (hasAccounts) fetchHandles() else emptyMap() }
         .onStart { emit(emptyMap()) }
+
+    private val accountsRefresh = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** The accounts connected on the messengers and how each is doing: now, every minute, and on [refreshAccounts]. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val bridgeAccountsFlow: Flow<BridgeAccounts> = accountsRefresh
+        .onStart { emit(Unit) }
+        .flatMapLatest {
+            flow {
+                while (true) {
+                    emit(fetchAccounts())
+                    delay(ACCOUNTS_REFRESH)
+                }
+            }
+        }
+        .shareIn(sessionCoroutineScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+
+    fun refreshAccounts() {
+        accountsRefresh.tryEmit(Unit)
+    }
+
+    private suspend fun fetchAccounts(): BridgeAccounts = coroutineScope {
+        val session = sessionStore.getSession(sessionId.value) ?: return@coroutineScope BridgeAccounts.NONE
+        val access = BridgeAccess(session.homeserverUrl, session.accessToken)
+        val api = BridgeApi(access)
+        val logins = NETWORKS.map { (bridge, name) -> async { name to runCatching { api.logins(bridge) }.getOrDefault(emptyList()) } }
+            .awaitAll()
+            .filter { it.second.isNotEmpty() }
+            .toMap()
+        BridgeAccounts(access, logins)
+    }
 
     private suspend fun fetchHandles(): Map<RoomId, String> {
         val session = sessionStore.getSession(sessionId.value) ?: return emptyMap()

@@ -32,7 +32,10 @@ import io.element.android.features.home.impl.datasource.Inboxes
 import io.element.android.features.home.impl.datasource.RoomListDataSource
 import io.element.android.features.home.impl.filters.RoomListFiltersState
 import io.element.android.features.home.impl.filters.into
+import io.element.android.features.home.impl.datasource.BridgeAccounts
 import io.element.android.features.home.impl.inbox.Inbox
+import io.element.android.features.preferences.impl.accounts.accountStateText
+import io.element.android.features.preferences.impl.accounts.needsAttention
 import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.features.home.impl.inbox.InboxState
 import io.element.android.features.home.impl.search.GlobalSearchState
@@ -159,7 +162,18 @@ class RoomListPresenter(
         var isRefreshing by remember { mutableStateOf(false) }
         // Shown for a moment after a refresh, so pulling down always ends with an answer.
         var isJustRefreshed by remember { mutableStateOf(false) }
+        val bridgeAccounts by remember { inboxDataSource.bridgeAccountsFlow }.collectAsState(BridgeAccounts.NONE)
+        val troubled = bridgeAccounts.logins.filterValues { logins -> logins.any { it.needsAttention } }
+        val backfilling = bridgeAccounts.logins.filterValues { logins -> logins.any { it.state == "BACKFILLING" } }
         val syncStatus = SyncStatus(
+            accounts = when {
+                troubled.isNotEmpty() -> troubled.map { (network, logins) ->
+                    "$network: " + accountStateText(logins.first { it.needsAttention }.state)
+                }.joinToString(" · ")
+                backfilling.isNotEmpty() -> "Bringing in the history of " + backfilling.keys.joinToString(", ")
+                else -> null
+            },
+            accountsNeedAttention = troubled.isNotEmpty(),
             kind = when {
                 syncState == SyncState.Offline -> SyncStatus.Kind.Offline
                 isRefreshing -> SyncStatus.Kind.Refreshing
@@ -258,6 +272,7 @@ class RoomListPresenter(
                 RoomListEvent.HideDeclineInviteMenu -> declineInviteMenu.value = RoomListState.DeclineInviteMenu.Hidden
                 is RoomListEvent.ShowArchive -> isShowingArchive = event.show
                 is RoomListEvent.SelectInbox -> selectedInboxKey = event.inbox.key
+                RoomListEvent.RefreshAccounts -> inboxDataSource.refreshAccounts()
                 RoomListEvent.Refresh -> isRefreshing = true
                 is RoomListEvent.SetRoomIsArchived -> coroutineScope.setRoomIsArchived(event.roomId, event.isArchived)
             }
@@ -336,6 +351,7 @@ class RoomListPresenter(
             canReportRoom = canReportRoom,
             isShowingArchive = isShowingArchive,
             syncStatus = syncStatus,
+            bridgeAccounts = bridgeAccounts,
             inboxState = inboxes.summaries.takeIf { it.isNotEmpty() }?.let { summaries ->
                 val network = when (selectedInbox) {
                     is Inbox.Network -> selectedInbox.name

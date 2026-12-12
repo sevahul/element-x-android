@@ -8,7 +8,10 @@
 
 package io.element.android.features.home.impl.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -120,6 +123,7 @@ fun HomeTopBar(
     inboxState: InboxState? = null,
     onSelectInbox: (Inbox) -> Unit = {},
     syncStatus: SyncStatus? = null,
+    onOpenAccounts: (() -> Unit)? = null,
 ) {
     val contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
     Column(modifier) {
@@ -149,6 +153,18 @@ fun HomeTopBar(
                 if (displayTitle != null && syncStatus != null && syncStatus.kind != SyncStatus.Kind.UpToDate &&
                     spaceFiltersState !is SpaceFiltersState.Selected) {
                     SyncStatusTitle(status = syncStatus)
+                } else if (displayTitle != null && syncStatus?.accounts != null && spaceFiltersState !is SpaceFiltersState.Selected) {
+                    // Up to date, but not every messenger is: which one, and what to do about it, under the title.
+                    Column(modifier = Modifier.clickable(enabled = onOpenAccounts != null) { onOpenAccounts?.invoke() }) {
+                        Text(displayTitle, style = ElementTheme.typography.fontHeadingSmMedium, maxLines = 1)
+                        Text(
+                            text = syncStatus.accounts,
+                            style = ElementTheme.typography.fontBodySmRegular,
+                            color = if (syncStatus.accountsNeedAttention) ElementTheme.colors.textCriticalPrimary else ElementTheme.colors.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 } else if (displayTitle != null) {
                     val style = when (spaceFiltersState) {
                         // Space name
@@ -174,6 +190,22 @@ fun HomeTopBar(
                 )
             },
             actions = {
+                if (selectedNavigationItem == HomeNavigationBarItem.Chats && onOpenAccounts != null) {
+                    // The messengers' accounts, a tap away: with a dot when one of them needs the user.
+                    IconButton(onClick = onOpenAccounts) {
+                        Box {
+                            Icon(imageVector = CompoundIcons.Link(), contentDescription = "Accounts")
+                            if (syncStatus?.accountsNeedAttention == true) {
+                                Box(
+                                    Modifier
+                                        .align(Alignment.TopEnd)
+                                        .size(8.dp)
+                                        .background(ElementTheme.colors.iconCriticalPrimary, CircleShape)
+                                )
+                            }
+                        }
+                    }
+                }
                 if (selectedNavigationItem == HomeNavigationBarItem.Chats) {
                     RoomListMenuItems(
                         onToggleSearch = onToggleSearch,

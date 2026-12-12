@@ -8,6 +8,7 @@
 
 package io.element.android.features.home.impl.roomlist
 
+import io.element.android.features.home.impl.datasource.BridgeAccounts
 import androidx.compose.runtime.Immutable
 import io.element.android.features.home.impl.filters.RoomListFiltersState
 import io.element.android.features.home.impl.inbox.InboxState
@@ -38,6 +39,8 @@ data class RoomListState(
     val isShowingArchive: Boolean = false,
     val inboxState: InboxState? = null,
     val syncStatus: SyncStatus? = null,
+    /** The accounts on the messengers, to manage them from the top bar. */
+    val bridgeAccounts: BridgeAccounts = BridgeAccounts.NONE,
     /** Notifications in archived chats, which the Chats tab badge leaves out, like Telegram. */
     val archivedNotificationCount: Long = 0,
     val eventSink: (RoomListEvent) -> Unit,
@@ -101,6 +104,9 @@ sealed interface RoomListContentState {
 data class SyncStatus(
     val kind: Kind,
     val lastMessage: String?,
+    /** How the messengers' accounts are doing, when it's worth saying: one that's signed out, or bringing in history. */
+    val accounts: String? = null,
+    val accountsNeedAttention: Boolean = false,
 ) {
     enum class Kind {
         UpToDate,

@@ -27,6 +27,9 @@ sealed interface RoomListEvent {
     data object HideDeclineInviteMenu : RoomListEvent
     data class ShowArchive(val show: Boolean) : RoomListEvent
     data class SelectInbox(val inbox: Inbox) : RoomListEvent
+
+    /** The accounts may have changed, e.g. after one was connected: ask the bridges again. */
+    data object RefreshAccounts : RoomListEvent
     data object Refresh : RoomListEvent
 
     sealed interface ContextMenuEvent : RoomListEvent
