@@ -7,6 +7,7 @@
 
 package io.element.android.libraries.designsystem.components.media
 
+import kotlin.math.abs
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -55,6 +56,9 @@ internal fun rememberSmoothPlaybackProgressState(
  * If the system disables animations, the progress only follows the player samples and seeks, and the extrapolation restarts when
  * they are enabled again. Other animator duration scales are ignored, since the cursor tracks the audio.
  */
+// How far a player sample may be from the extrapolated progress before the progress restarts from it.
+private const val PLAYER_DRIFT_TOLERANCE_MS = 250f
+
 @Stable
 internal class SmoothPlaybackProgressState(initialProgress: Float) {
     /** The progress to display, from 0 to 1. */
@@ -67,10 +71,19 @@ internal class SmoothPlaybackProgressState(initialProgress: Float) {
     private var startProgress = initialProgress
     private var startTimeMs: Long? = null
 
-    /** Restarts from a new player sample. A sample equal to the previous one is ignored, so it does not undo a seek. */
+    // The duration the progress is being extrapolated with, while playing; 0 otherwise.
+    private var extrapolatingDurationMs = 0L
+
+    /**
+     * Restarts from a new player sample. A sample equal to the previous one is ignored, so it does not undo a seek, and so
+     * is one close to the extrapolated progress while playing: the player reports its position a little late, so moving
+     * back to each sample made the cursor jitter instead of moving smoothly.
+     */
     fun onPlayerProgress(playbackProgress: Float) {
         if (playbackProgress == lastPlayerProgress) return
         lastPlayerProgress = playbackProgress
+        val driftMs = abs(playbackProgress - progress) * extrapolatingDurationMs
+        if (extrapolatingDurationMs > 0 && driftMs < PLAYER_DRIFT_TOLERANCE_MS) return
         restartFrom(playbackProgress)
     }
 
@@ -97,6 +110,15 @@ internal class SmoothPlaybackProgressState(initialProgress: Float) {
     }
 
     private suspend fun extrapolateOnEachFrame(durationMs: Long, playbackSpeed: Float): Nothing {
+        extrapolatingDurationMs = durationMs
+        try {
+            extrapolate(durationMs, playbackSpeed)
+        } finally {
+            extrapolatingDurationMs = 0L
+        }
+    }
+
+    private suspend fun extrapolate(durationMs: Long, playbackSpeed: Float): Nothing {
         while (true) {
             withFrameMillis { frameTimeMs ->
                 val startTimeMs = startTimeMs ?: frameTimeMs.also { startTimeMs = it }

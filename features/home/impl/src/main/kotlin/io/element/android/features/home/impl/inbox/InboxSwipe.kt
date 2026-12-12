@@ -60,6 +60,8 @@ fun InboxSwipe(
     contentPadding: PaddingValues,
     onSelectInbox: (Inbox) -> Unit,
     modifier: Modifier = Modifier,
+    // Brings the list to its top, done while it's out of sight, so a tab comes in as its preview showed it.
+    scrollToTop: suspend () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     if (inboxState == null) {
@@ -102,6 +104,7 @@ fun InboxSwipe(
             } else {
                 leavingPage = leaving.second
                 offset.snapTo(direction * width)
+                scrollToTop()
                 settledTab = tab
                 offset.animateTo(0f, tween(SLIDE_MS))
                 leavingPage = null
@@ -143,6 +146,8 @@ fun InboxSwipe(
                                     offset.animateTo(0f, tween(SLIDE_MS))
                                 } else {
                                     offset.animateTo(if (target == next) -width else width, tween(SLIDE_MS))
+                                    // The list is out of sight now: it comes back with the next tab's chats, from the top.
+                                    scrollToTop()
                                     swipedTo = target
                                     currentOnSelectInbox(target)
                                 }

@@ -371,6 +371,10 @@ private fun HomeScaffold(
                             },
                             contentPadding = lazyColumnContentPadding,
                             onSelectInbox = { inbox -> roomListState.eventSink(RoomListEvent.SelectInbox(inbox)) },
+                            scrollToTop = {
+                                roomsLazyListState.scrollToItem(0)
+                                scrollBehavior.state.heightOffset = 0f
+                            },
                             modifier = Modifier
                                 .padding(outerPadding)
                                 .consumeWindowInsets(outerPadding)
