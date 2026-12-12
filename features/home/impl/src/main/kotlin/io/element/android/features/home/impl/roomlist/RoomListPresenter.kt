@@ -156,7 +156,15 @@ class RoomListPresenter(
         var appliedInbox by remember { mutableStateOf<Inbox?>(null) }
         // Falls back to the default inbox when the selected one is gone, e.g. a bridge was removed.
         val selectedInbox = Inbox.fromKey(selectedInboxKey).takeIf { it in inboxes.filters } ?: Inbox.All
-        val inboxFilter = inboxes.filters[selectedInbox]
+        // A subspace of the tab picked in the filters, like a WhatsApp community: the list has only its chats.
+        var selectedSubspaceId by rememberSaveable { mutableStateOf<String?>(null) }
+        val selectedSubspace = inboxes.subspaces[selectedInbox]?.find { it.roomId.value == selectedSubspaceId }
+        val inboxFilter = if (selectedSubspace != null) {
+            val chatRoomIds = (inboxes.filters[Inbox.All] as? RoomListFilter.Identifiers)?.values?.toSet()
+            RoomListFilter.Identifiers(selectedSubspace.roomIds.filter { chatRoomIds == null || it in chatRoomIds }.sortedBy { it.value })
+        } else {
+            inboxes.filters[selectedInbox]
+        }
         LaunchedEffect(inboxFilter) {
             roomListDataSource.updateArchivedRoomsFilter(inboxFilter)
         }
@@ -276,7 +284,12 @@ class RoomListPresenter(
                 is RoomListEvent.ShowDeclineInviteMenu -> declineInviteMenu.value = RoomListState.DeclineInviteMenu.Shown(event.roomSummary)
                 RoomListEvent.HideDeclineInviteMenu -> declineInviteMenu.value = RoomListState.DeclineInviteMenu.Hidden
                 is RoomListEvent.ShowArchive -> isShowingArchive = event.show
-                is RoomListEvent.SelectInbox -> selectedInboxKey = event.inbox.key
+                is RoomListEvent.SelectInbox -> {
+                    // A subspace filter is of its tab.
+                    if (Inbox.fromKey(selectedInboxKey).let { it != event.inbox && it.tabOf() != event.inbox.tabOf() }) selectedSubspaceId = null
+                    selectedInboxKey = event.inbox.key
+                }
+                is RoomListEvent.SelectSubspace -> selectedSubspaceId = event.roomId
                 RoomListEvent.RefreshAccounts -> inboxDataSource.refreshAccounts()
                 RoomListEvent.Refresh -> isRefreshing = true
                 is RoomListEvent.SetRoomIsArchived -> coroutineScope.setRoomIsArchived(event.roomId, event.isArchived)
@@ -289,6 +302,7 @@ class RoomListPresenter(
         // The plain chat list, like Telegram's main list: the "Archived chats" row and the pinned chats go on top.
         val isPlainChatList = !isShowingArchive &&
             !filtersState.hasAnyFilterSelected &&
+            selectedSubspace == null &&
             spaceFiltersState.selectedFilter() == null
 
         LaunchedEffect(filtersState.filterSelectionStates, spaceFiltersState.selectedFilter(), isShowingArchive, isPinFavoritesEnabled, inboxFilter) {
@@ -384,6 +398,7 @@ class RoomListPresenter(
                     accounts = network?.let { inboxes.accounts[it] }.orEmpty().toImmutableList(),
                     pages = pages.filterKeys { it != selectedInbox }.toImmutableMap(),
                     subspaces = subspaceGroups,
+                    selectedSubspaceId = selectedSubspace?.roomId?.value,
                 )
             },
             // Same per-room count as the SDK's total unread notifications, so it can be subtracted from it.
@@ -611,3 +626,6 @@ class RoomListPresenter(
         }
     }
 }
+
+/** The tab of an inbox: a messenger for one of its accounts. */
+private fun Inbox.tabOf(): Inbox = (this as? Inbox.Account)?.let { Inbox.Network(it.network) } ?: this

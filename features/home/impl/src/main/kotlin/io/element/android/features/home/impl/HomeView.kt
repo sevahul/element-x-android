@@ -93,6 +93,7 @@ import io.element.android.libraries.matrix.api.core.EventId
 import io.element.android.libraries.matrix.api.core.RoomId
 import io.element.android.libraries.matrix.api.core.SessionId
 import io.element.android.libraries.ui.strings.CommonStrings
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
 
@@ -299,6 +300,7 @@ private fun HomeScaffold(
                 onSelectInbox = { inbox -> roomListState.eventSink(RoomListEvent.SelectInbox(inbox)) },
                 onOpenAccounts = { showAccounts = true }.takeIf { roomListAccess != null },
                 onCreateSpaceClick = onCreateSpaceClick,
+                onSelectSubspace = { roomId -> roomListState.eventSink(RoomListEvent.SelectSubspace(roomId)) },
             )
         },
         floatingActionButton = {
@@ -343,6 +345,8 @@ private fun HomeScaffold(
                         // A messenger with several accounts, like two Instagram profiles: all of them, or one; and the tab's
                         // subspaces, like WhatsApp communities, each unfolding to its chats.
                         LocalInboxListHeader provides roomListState.inboxState
+                            // Filtered to one subspace, the list has its chats: the subspace rows would repeat them.
+                            ?.let { if (it.selectedSubspaceId != null) it.copy(subspaces = persistentListOf()) else it }
                             ?.takeIf { (it.accounts.isNotEmpty() || it.subspaces.isNotEmpty()) && !roomListState.isShowingArchive }
                             ?.let { inboxState ->
                                 {

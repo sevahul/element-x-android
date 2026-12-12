@@ -7,7 +7,13 @@
 
 package io.element.android.features.home.impl.inbox
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -111,5 +117,45 @@ private fun SubspaceRow(
             tint = ElementTheme.colors.iconSecondary,
             modifier = Modifier.rotate(if (isExpanded) 180f else 0f),
         )
+    }
+}
+
+/** The subspaces of the tab as filters, like WhatsApp communities: picking one leaves only its chats in the list. */
+@Composable
+fun SubspaceFilters(
+    state: InboxState,
+    onSelectSubspace: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyRow(modifier = modifier, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(state.subspaces, key = { it.roomId }) { group ->
+            val isSelected = group.roomId == state.selectedSubspaceId
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(if (isSelected) ElementTheme.colors.bgActionPrimaryRest else ElementTheme.colors.bgSubtleSecondary)
+                    .clickable { onSelectSubspace(if (isSelected) null else group.roomId) }
+                    .padding(start = 6.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Avatar(
+                    avatarData = AvatarData(group.roomId, group.name, group.avatarUrl, AvatarSize.InviteSender),
+                    avatarType = AvatarType.Space(),
+                )
+                Text(
+                    text = group.name,
+                    style = ElementTheme.typography.fontBodyMdMedium,
+                    color = if (isSelected) ElementTheme.colors.textOnSolidPrimary else ElementTheme.colors.textPrimary,
+                    maxLines = 1,
+                )
+                if (group.unreadChats > 0) {
+                    UnreadIndicatorAtom(
+                        count = group.unreadChats.toLong(),
+                        color = if (isSelected) ElementTheme.colors.textOnSolidPrimary else ElementTheme.colors.iconAccentPrimary,
+                    )
+                }
+            }
+        }
     }
 }

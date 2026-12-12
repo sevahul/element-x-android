@@ -66,6 +66,7 @@ import io.element.android.features.home.impl.filters.aRoomListFiltersState
 import io.element.android.features.home.impl.inbox.Inbox
 import io.element.android.features.home.impl.inbox.InboxState
 import io.element.android.features.home.impl.inbox.InboxList
+import io.element.android.features.home.impl.inbox.SubspaceFilters
 import io.element.android.features.home.impl.inbox.InboxTabs
 import io.element.android.features.home.impl.roomlist.SyncStatus
 import io.element.android.features.home.impl.spacefilters.SpaceFiltersEvent
@@ -125,8 +126,12 @@ fun HomeTopBar(
     syncStatus: SyncStatus? = null,
     onOpenAccounts: (() -> Unit)? = null,
     onCreateSpaceClick: () -> Unit = {},
+    onSelectSubspace: (String?) -> Unit = {},
 ) {
     val contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
+    // The filters, from the filter button of the top row: unread, people... and the tab's communities.
+    var showFilters by rememberSaveable { mutableStateOf(false) }
+    val isFiltering = filtersState.hasAnyFilterSelected || inboxState?.selectedSubspaceId != null
     Column(modifier) {
         TopAppBar(
             modifier = Modifier
@@ -191,6 +196,21 @@ fun HomeTopBar(
                 )
             },
             actions = {
+                if (selectedNavigationItem == HomeNavigationBarItem.Chats && inboxState != null) {
+                    IconButton(
+                        onClick = { showFilters = !showFilters },
+                        colors = if (isFiltering) {
+                            IconButtonDefaults.iconButtonColors(
+                                containerColor = ElementTheme.colors.bgActionPrimaryRest,
+                                contentColor = ElementTheme.colors.iconOnSolidPrimary,
+                            )
+                        } else {
+                            IconButtonDefaults.iconButtonColors()
+                        },
+                    ) {
+                        Icon(imageVector = CompoundIcons.Filter(), contentDescription = stringResource(R.string.screen_roomlist_filters))
+                    }
+                }
                 if (selectedNavigationItem == HomeNavigationBarItem.Chats && onOpenAccounts != null) {
                     // The messengers' accounts, a tap away: with a dot when one of them needs the user.
                     IconButton(onClick = onOpenAccounts) {
@@ -226,43 +246,51 @@ fun HomeTopBar(
             TopAppBarScrollBehaviorLayout(scrollBehavior = scrollBehavior) {
                 Column {
                     // Like Telegram, only the inbox tabs show by default; every tab in full, with the spaces' whole names,
-                    // and the filters fold out from the end of the row.
-                    var showFilters by rememberSaveable { mutableStateOf(false) }
+                    // folds out from the end of the row.
+                    var showSpaces by rememberSaveable { mutableStateOf(false) }
                     if (inboxState != null) {
                         InboxTabs(
                             state = inboxState,
                             onSelectInbox = onSelectInbox,
                             modifier = Modifier.padding(contentPadding).padding(end = 4.dp, bottom = 4.dp),
                             trailing = {
-                                IconButton(onClick = { showFilters = !showFilters }) {
+                                IconButton(onClick = { showSpaces = !showSpaces }) {
                                     Icon(
                                         imageVector = CompoundIcons.ChevronDown(),
-                                        contentDescription = stringResource(R.string.screen_roomlist_filters),
-                                        tint = if (filtersState.hasAnyFilterSelected) ElementTheme.colors.iconAccentPrimary else ElementTheme.colors.iconSecondary,
-                                        modifier = Modifier.rotate(if (showFilters) 180f else 0f),
+                                        contentDescription = null,
+                                        tint = ElementTheme.colors.iconSecondary,
+                                        modifier = Modifier.rotate(if (showSpaces) 180f else 0f),
                                     )
                                 }
                             },
                         )
-                        if (showFilters) {
+                        if (showSpaces) {
                             InboxList(
                                 state = inboxState,
                                 onSelectInbox = { inbox ->
                                     onSelectInbox(inbox)
-                                    showFilters = false
+                                    showSpaces = false
                                 },
                                 onCreateSpaceClick = onCreateSpaceClick,
                                 modifier = Modifier.padding(contentPadding),
                             )
                         }
                     }
-                    if (inboxState == null || showFilters || filtersState.hasAnyFilterSelected) {
+                    if (inboxState == null || showFilters || isFiltering) {
                         RoomListFiltersView(
                             state = filtersState,
                             modifier = Modifier
                                 .padding(bottom = if (inboxState == null) 16.dp else 8.dp)
                                 .padding(contentPadding)
                         )
+                        // The tab's communities, like the filters: the list then has only the chats of the one picked.
+                        if (inboxState != null && inboxState.subspaces.isNotEmpty()) {
+                            SubspaceFilters(
+                                state = inboxState,
+                                onSelectSubspace = onSelectSubspace,
+                                modifier = Modifier.padding(contentPadding).padding(bottom = 8.dp),
+                            )
+                        }
                     }
                 }
             }

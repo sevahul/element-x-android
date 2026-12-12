@@ -129,6 +129,8 @@ data class InboxState(
     val pages: ImmutableMap<Inbox, InboxPage> = persistentMapOf(),
     /** The subspaces of the selected tab, like WhatsApp communities, each unfolding to its chats. */
     val subspaces: ImmutableList<SubspaceGroup> = persistentListOf(),
+    /** The subspace the list is filtered to, by its room ID. */
+    val selectedSubspaceId: String? = null,
 ) {
     /** The tab that's selected: the messenger, also while one of its accounts is. */
     val selectedTab: Inbox

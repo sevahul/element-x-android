@@ -28,6 +28,9 @@ sealed interface RoomListEvent {
     data class ShowArchive(val show: Boolean) : RoomListEvent
     data class SelectInbox(val inbox: Inbox) : RoomListEvent
 
+    /** Only the chats of a subspace of the tab, like a WhatsApp community, or all of the tab's with null. */
+    data class SelectSubspace(val roomId: String?) : RoomListEvent
+
     /** The accounts may have changed, e.g. after one was connected: ask the bridges again. */
     data object RefreshAccounts : RoomListEvent
     data object Refresh : RoomListEvent
