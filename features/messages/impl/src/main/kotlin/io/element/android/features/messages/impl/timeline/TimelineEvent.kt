@@ -51,6 +51,9 @@ sealed interface TimelineEvent {
      */
     data class NavigateToPredecessorOrSuccessorRoom(val roomId: RoomId) : TimelineItemEvent
 
+    /** The start of a bridged chat is reached: ask its bridge for older messages. */
+    data object LoadOlderHistory : TimelineItemEvent
+
     /**
      * Events coming from a poll item.
      */

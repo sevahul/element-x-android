@@ -295,6 +295,7 @@ private fun PinnedMessagesListLoaded(
                             is TimelineEvent.NavigateToPredecessorOrSuccessorRoom,
                             is TimelineEvent.TimelineItemPollEvent,
                             TimelineEvent.StopLiveLocationShare,
+                            TimelineEvent.LoadOlderHistory,
                             is TimelineEvent.ValidateMedia -> Unit
                         }
                     },

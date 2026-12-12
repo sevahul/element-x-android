@@ -30,6 +30,8 @@ val NETWORKS = listOf(
     "signal" to "Signal",
 )
 
+enum class Backfill { More, Done, Unsupported }
+
 data class BridgeLoginFlow(val id: String, val name: String, val description: String)
 
 /**
@@ -93,7 +95,28 @@ class BridgeApi(private val access: BridgeAccess) {
         call(bridge, "/v3/logout/${loginId.encoded()}", JSONObject())
     }
 
-    private suspend fun call(bridge: String, path: String, body: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
+    /**
+     * Asks the bridge for an older part of a chat's history, put before what's there: [Backfill.More] when it brought
+     * some, [Backfill.Done] when there's nothing older (the whole chat is there), [Backfill.Unsupported] for a bridge
+     * that can't.
+     */
+    suspend fun backfill(bridge: String, roomId: String): Backfill {
+        val (code, json) = request(bridge, "/v3/backfill/$roomId", JSONObject())
+        return when {
+            code == 204 -> Backfill.Done
+            code in 200..299 -> Backfill.More
+            json.optString("errcode") == "M_UNRECOGNIZED" -> Backfill.Unsupported
+            else -> error(json.optString("error").ifEmpty { "The bridge answered $code" })
+        }
+    }
+
+    private suspend fun call(bridge: String, path: String, body: JSONObject? = null): JSONObject {
+        val (code, json) = request(bridge, path, body)
+        if (code !in 200..299) error(json.optString("error").ifEmpty { "The bridge answered $code" })
+        return json
+    }
+
+    private suspend fun request(bridge: String, path: String, body: JSONObject?): Pair<Int, JSONObject> = withContext(Dispatchers.IO) {
         val url = access.homeserverUrl.trimEnd('/') + "/_synapse/client/telemat/bridge?bridge=${bridge.encoded()}&path=${path.encoded()}"
         val request = Request.Builder()
             .url(url)
@@ -101,9 +124,7 @@ class BridgeApi(private val access: BridgeAccess) {
             .apply { if (body != null) post(body.toString().toRequestBody("application/json".toMediaType())) }
             .build()
         client.newCall(request).execute().use { response ->
-            val json = runCatching { JSONObject(response.body.string()) }.getOrDefault(JSONObject())
-            if (!response.isSuccessful) error(json.optString("error").ifEmpty { "The bridge answered ${response.code}" })
-            json
+            response.code to runCatching { JSONObject(response.body.string()) }.getOrDefault(JSONObject())
         }
     }
 }

@@ -98,6 +98,9 @@ data class TimelineRoomInfo(
     val pinnedEventIds: ImmutableList<EventId>,
     val typingNotificationState: TypingNotificationState,
     val predecessorRoom: PredecessorRoom?,
+    /** The messenger a bridged chat is from, e.g. "WhatsApp"; null for a Matrix chat. */
+    val bridgedNetwork: String? = null,
+    val olderHistory: OlderHistoryState? = null,
 )
 
 /**

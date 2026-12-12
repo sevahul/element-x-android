@@ -278,6 +278,12 @@ class RustBaseRoom(
         }
     }
 
+    override suspend fun clearEventCache(): Result<Unit> = withContext(roomDispatcher) {
+        runCatchingExceptions {
+            innerRoom.clearEventCache()
+        }
+    }
+
     override suspend fun reportRoom(reason: String?): Result<Unit> = withContext(roomDispatcher) {
         runCatchingExceptions {
             Timber.d("reportRoom $roomId")

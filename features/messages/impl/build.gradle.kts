@@ -33,6 +33,7 @@ dependencies {
     implementation(projects.libraries.sessionStorage.api)
     implementation(platform(libs.network.okhttp.bom))
     implementation(libs.network.okhttp.okhttp)
+    implementation(projects.features.preferences.impl)
     implementation(projects.features.enterprise.api)
     implementation(projects.features.forward.api)
     implementation(projects.features.location.api)

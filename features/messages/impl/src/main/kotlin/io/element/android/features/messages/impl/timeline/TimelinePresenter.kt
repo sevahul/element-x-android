@@ -8,6 +8,7 @@
 
 package io.element.android.features.messages.impl.timeline
 
+import io.element.android.libraries.sessionstorage.api.SessionStore
 import io.element.android.libraries.preferences.api.store.PhotoGroupDisplay
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -121,7 +122,10 @@ class TimelinePresenter(
     private val clipboardHelper: ClipboardHelper,
     private val toastHelper: ToastHelper,
     private val appPreferencesStore: AppPreferencesStore,
+    sessionStore: SessionStore,
 ) : Presenter<TimelineState> {
+    private val olderHistory = OlderHistory(room, sessionStore)
+
     private val tag = "TimelinePresenter"
 
     @AssistedFactory
@@ -363,6 +367,9 @@ class TimelinePresenter(
                 is TimelineEvent.ComputeVerifiedUserSendFailure -> {
                     resolveVerifiedUserSendFailureState.eventSink(ResolveVerifiedUserSendFailureEvent.ComputeForMessage(event.event))
                 }
+                TimelineEvent.LoadOlderHistory -> localScope.launch {
+                    olderHistory.load(room.info().creators)
+                }
                 is TimelineEvent.NavigateToPredecessorOrSuccessorRoom -> {
                     // Navigate to the predecessor or successor room
                     val serverNames = calculateServerNamesForRoom(room)
@@ -505,7 +512,8 @@ class TimelinePresenter(
             perms.userEventPermissions()
         }
         val renderReadReceipts by sessionPreferencesStore.isRenderReadReceiptsEnabled().collectAsState(initial = true)
-        val timelineRoomInfo by remember(typingNotificationState, roomCallState, roomInfo, renderReadReceipts) {
+        val olderHistoryState by olderHistory.state.collectAsState()
+        val timelineRoomInfo by remember(typingNotificationState, roomCallState, roomInfo, renderReadReceipts, olderHistoryState) {
             derivedStateOf {
                 TimelineRoomInfo(
                     currentUserId = room.sessionId,
@@ -518,6 +526,8 @@ class TimelinePresenter(
                     pinnedEventIds = roomInfo.pinnedEventIds,
                     typingNotificationState = typingNotificationState,
                     predecessorRoom = room.predecessorRoom(),
+                    bridgedNetwork = olderHistory.network(roomInfo.creators)?.second,
+                    olderHistory = olderHistoryState,
                 )
             }
         }

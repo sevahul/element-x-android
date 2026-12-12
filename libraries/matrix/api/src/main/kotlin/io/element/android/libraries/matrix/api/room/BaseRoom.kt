@@ -237,6 +237,12 @@ interface BaseRoom : Closeable {
     suspend fun clearComposerDraft(threadRoot: ThreadId?): Result<Unit>
 
     /**
+     * Forget the room's events cached on this device, so that its timeline loads them from the server again: for
+     * history that was added before the oldest message, e.g. by a bridge.
+     */
+    suspend fun clearEventCache(): Result<Unit>
+
+    /**
      * Reports a room as inappropriate to the server.
      * The caller is not required to be joined to the room to report it.
      * @param reason - The reason the room is being reported.
