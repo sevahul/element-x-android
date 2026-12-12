@@ -34,10 +34,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
+import io.element.android.features.home.impl.components.ArchivedChatsRow
 import io.element.android.features.home.impl.components.RoomSummaryRow
-import io.element.android.features.home.impl.model.RoomListRoomSummary
 import io.element.android.libraries.designsystem.theme.components.HorizontalDivider
-import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.sign
@@ -57,7 +56,7 @@ private const val SLIDE_MS = 250
 @Composable
 fun InboxSwipe(
     inboxState: InboxState?,
-    currentPage: ImmutableList<RoomListRoomSummary>?,
+    currentPage: InboxPage?,
     contentPadding: PaddingValues,
     onSelectInbox: (Inbox) -> Unit,
     modifier: Modifier = Modifier,
@@ -87,7 +86,7 @@ fun InboxSwipe(
     // The tab the list is settled on; until the slide to a newly picked one starts, the list is held aside.
     var settledTab by remember { mutableStateOf(tab) }
     var swipedTo by remember { mutableStateOf<Inbox?>(null) }
-    var leavingPage by remember { mutableStateOf<ImmutableList<RoomListRoomSummary>?>(null) }
+    var leavingPage by remember { mutableStateOf<InboxPage?>(null) }
     val isSwiping by remember { derivedStateOf { offset.value != 0f } }
 
     BoxWithConstraints(modifier.clipToBounds()) {
@@ -158,31 +157,42 @@ fun InboxSwipe(
             // Beside the list: the tabs a swipe goes to, or the tab a slide leaves.
             val leavingNow = leavingPage ?: leaving.second.takeIf { tab != settledTab && swipedTo != tab }
             if (leavingNow != null) {
-                PagePreview(leavingNow, contentPadding, Modifier.graphicsLayer { translationX = translation() - direction * width })
+                PagePreview(leaving.first, leavingNow, inboxState, contentPadding, Modifier.graphicsLayer { translationX = translation() - direction * width })
             } else if (isSwiping) {
-                previous?.let { inboxState.pages[it] }?.let { page ->
-                    PagePreview(page, contentPadding, Modifier.graphicsLayer { translationX = translation() - width })
+                previous?.let { tab -> inboxState.pages[tab]?.let { tab to it } }?.let { (tab, page) ->
+                    PagePreview(tab, page, inboxState, contentPadding, Modifier.graphicsLayer { translationX = translation() - width })
                 }
-                next?.let { inboxState.pages[it] }?.let { page ->
-                    PagePreview(page, contentPadding, Modifier.graphicsLayer { translationX = translation() + width })
+                next?.let { tab -> inboxState.pages[tab]?.let { tab to it } }?.let { (tab, page) ->
+                    PagePreview(tab, page, inboxState, contentPadding, Modifier.graphicsLayer { translationX = translation() + width })
                 }
             }
         }
     }
 }
 
-private class ShownTab(var tab: Inbox, var page: ImmutableList<RoomListRoomSummary>?)
+private class ShownTab(var tab: Inbox, var page: InboxPage?)
 
-/** A tab's first chats, as the list shows them, to look at while sliding: they can't be opened from here. */
+/** How a tab's list starts, as the list shows it, to look at while sliding: it can't be used from here. */
 @Composable
-private fun PagePreview(page: ImmutableList<RoomListRoomSummary>, contentPadding: PaddingValues, modifier: Modifier) {
+private fun PagePreview(tab: Inbox, page: InboxPage, inboxState: InboxState, contentPadding: PaddingValues, modifier: Modifier) {
     Column(
         modifier
             .fillMaxSize()
             .background(ElementTheme.colors.bgCanvasDefault)
             .padding(top = contentPadding.calculateTopPadding())
     ) {
-        page.forEach { room ->
+        if (page.accounts.isNotEmpty()) {
+            InboxAccounts(
+                state = inboxState.copy(selected = tab, accounts = page.accounts),
+                onSelectInbox = {},
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+        }
+        page.archivedChats?.let { archivedChats ->
+            ArchivedChatsRow(summary = archivedChats, onClick = {})
+            HorizontalDivider()
+        }
+        page.rooms.forEach { room ->
             RoomSummaryRow(
                 room = room,
                 hideInviteAvatars = false,

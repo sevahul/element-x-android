@@ -11,7 +11,10 @@ package io.element.android.features.home.impl
 import io.element.android.features.home.impl.inbox.LocalRoomInboxes
 import io.element.android.features.home.impl.inbox.Inbox
 import io.element.android.features.preferences.impl.accounts.AccountsDialog
+import io.element.android.features.home.impl.inbox.InboxAccounts
+import io.element.android.features.home.impl.inbox.InboxPage
 import io.element.android.features.home.impl.inbox.InboxSwipe
+import io.element.android.features.home.impl.inbox.LocalInboxAccountsRow
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -358,10 +361,22 @@ private fun HomeScaffold(
                     HomeNavigationBarItem.Chats -> CompositionLocalProvider(
                         // In an inbox's own tab every chat is from that inbox: the badges only help in "All".
                         LocalRoomInboxes provides roomListState.inboxState?.takeIf { it.selected == Inbox.All || it.accounts.isNotEmpty() }?.roomInboxes,
+                        // A messenger with several accounts, like two Instagram profiles: all of them, or one.
+                        LocalInboxAccountsRow provides roomListState.inboxState?.takeIf { it.accounts.isNotEmpty() }?.let { inboxState ->
+                            {
+                                InboxAccounts(
+                                    state = inboxState,
+                                    onSelectInbox = { inbox -> roomListState.eventSink(RoomListEvent.SelectInbox(inbox)) },
+                                    modifier = Modifier.padding(vertical = 8.dp),
+                                )
+                            }
+                        },
                     ) {
                         InboxSwipe(
                             inboxState = roomListState.inboxState?.takeIf { !roomListState.isShowingArchive },
-                            currentPage = (roomListState.contentState as? RoomListContentState.Rooms)?.summaries,
+                            currentPage = (roomListState.contentState as? RoomListContentState.Rooms)?.let { rooms ->
+                                InboxPage(rooms.summaries, rooms.archivedChats, roomListState.inboxState?.accounts.orEmpty().toImmutableList())
+                            },
                             contentPadding = lazyColumnContentPadding,
                             onSelectInbox = { inbox -> roomListState.eventSink(RoomListEvent.SelectInbox(inbox)) },
                             modifier = Modifier

@@ -41,6 +41,7 @@ import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import io.element.android.compound.theme.ElementTheme
 import io.element.android.compound.tokens.generated.CompoundIcons
+import io.element.android.features.home.impl.inbox.LocalInboxAccountsRow
 import io.element.android.features.home.impl.R
 import io.element.android.features.home.impl.contentType
 import io.element.android.features.home.impl.filters.RoomListFilter
@@ -267,6 +268,8 @@ private fun RoomsViewList(
             // so that the rooms keep the same index when a banner is added or removed. Since the rooms do not
             // have a key, this is required to keep the scroll position.
             item {
+                // A messenger's accounts, at the top of its list so they slide in with it when switching tabs.
+                LocalInboxAccountsRow.current?.invoke()
                 RoomListBannerContainer(
                     banner = banner,
                     modifier = Modifier.heightIn(min = bannerSlotMinHeight),

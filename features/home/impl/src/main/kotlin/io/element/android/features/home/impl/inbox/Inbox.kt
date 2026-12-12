@@ -8,7 +8,10 @@
 package io.element.android.features.home.impl.inbox
 
 import kotlinx.collections.immutable.persistentListOf
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import io.element.android.features.home.impl.roomlist.ArchivedChatsSummary
 import io.element.android.features.home.impl.model.RoomListRoomSummary
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
@@ -73,6 +76,20 @@ sealed interface Inbox {
 }
 
 /**
+ * How an inbox's list starts, known from every room at once: its accounts, its "Archived chats" row and its first chats.
+ * Shown while its own list loads and beside the list while swiping, so all of it slides in together.
+ */
+@Immutable
+data class InboxPage(
+    val rooms: ImmutableList<RoomListRoomSummary>,
+    val archivedChats: ArchivedChatsSummary?,
+    val accounts: ImmutableList<InboxSummary> = persistentListOf(),
+)
+
+/** The row of a messenger's accounts at the top of the list, set by the home screen; null when there's none. */
+val LocalInboxAccountsRow = staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
+
+/**
  * @param unreadChats the number of chats with unread notifications in this inbox, archived chats left out.
  * @param label the name shown on the tab of a [Inbox.Space].
  */
@@ -94,8 +111,8 @@ data class InboxState(
     val roomInboxes: RoomInboxes? = null,
     /** The accounts of the selected messenger, when it has several: the row under the tabs to pick one. */
     val accounts: ImmutableList<InboxSummary> = persistentListOf(),
-    /** The first chats of the tabs beside the selected one, shown next to the list while swiping to them. */
-    val pages: ImmutableMap<Inbox, ImmutableList<RoomListRoomSummary>> = persistentMapOf(),
+    /** The tabs beside the selected one, as their list starts, shown next to the list while swiping to them. */
+    val pages: ImmutableMap<Inbox, InboxPage> = persistentMapOf(),
 ) {
     /** The tab that's selected: the messenger, also while one of its accounts is. */
     val selectedTab: Inbox
